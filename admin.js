@@ -508,7 +508,7 @@ function togglePin() {
     const iconAbierto = document.getElementById('iconOjoAbierto');
     const iconCerrado = document.getElementById('iconOjoCerrado');
     if (!pinEl) return;
-    pinEl.textContent = pinVisible ? pinRealValue : '••••';
+    pinEl.textContent = pinVisible ? pinRealValue : '● ● ● ●';
     if (iconAbierto) iconAbierto.classList.toggle('hidden', !pinVisible);
     if (iconCerrado) iconCerrado.classList.toggle('hidden', pinVisible);
 }
@@ -669,8 +669,7 @@ async function abrirTarjeta(tarjeta) {
         // Mozos: solo ven la info del cliente, sin botones de cargar/canjear
         if (!esMozo) {
             document.getElementById("clienteAcciones").classList.remove("hidden");
-            populateSelects();
-            verificarLimiteCanje();
+            resetPos();
         }
         renderCliente();
     }
@@ -796,7 +795,37 @@ function cerrarModalPinActivacion() {
     volverAlInicio();
 }
 
+// ── Foto de perfil del cliente ─────────────────────────────
+function pintarFoto(id) {
+    const el = document.getElementById(id);
+    if (!el || !clienteActual) return false;
+    const url     = /^https:\/\//.test(clienteActual.foto || '') ? clienteActual.foto : '';
+    const inicial = (clienteActual.nombre || '').trim().charAt(0).toUpperCase() || '·';
+    el.textContent = inicial;
+    el.disabled = !url;
+    if (url) {
+        const img = new Image();
+        img.alt = 'Foto de ' + (clienteActual.nombre || 'cliente');
+        img.onerror = () => { el.textContent = inicial; el.disabled = true; };
+        img.src = url;
+        el.replaceChildren(img);
+    }
+    return !!url;
+}
+
+function ampliarFoto(boton) {
+    const img = boton.querySelector('img');
+    if (!img) return;
+    const fondo = document.createElement('div');
+    fondo.id = 'fotoGrande';
+    fondo.onclick = () => fondo.remove();
+    fondo.appendChild(img.cloneNode());
+    document.body.appendChild(fondo);
+}
+
 function renderCliente() {
+    document.getElementById('adminNumero').textContent = String(clienteActual.tarjeta || '').replace(/(\d{4})(\d{4})/, '$1 $2');
+    pintarFoto('adminFoto');
     document.getElementById("adminNombre").innerText = clienteActual.nombre;
     document.getElementById("adminPuntos").innerText = clienteActual.puntos.toLocaleString();
 
@@ -810,11 +839,13 @@ function renderCliente() {
     const pinEl       = document.getElementById("adminPin");
     const iconAbierto = document.getElementById("iconOjoAbierto");
     const iconCerrado = document.getElementById("iconOjoCerrado");
-    if (pinEl)       pinEl.textContent = '••••';
+    if (pinEl)       pinEl.textContent = '● ● ● ●';
     if (iconAbierto) iconAbierto.classList.add("hidden");
     if (iconCerrado) iconCerrado.classList.remove("hidden");
 
     renderHistorial();
+    document.getElementById('btnMovimientos').hidden = esMozo;
+    document.getElementById('badgeMovCount').textContent = (clienteActual.historial || []).length;
 }
 
 function renderHistorial() {
@@ -901,206 +932,105 @@ function anularDesdeGestion() {
         }
     });
 }
-function populateSelects() {
-    const acreditar = document.getElementById("selectProductoAgregar");
-    const debitar   = document.getElementById("selectProductoRestar");
-    if (!acreditar || !debitar) return;
-
-    const categorias = [...new Set(productos.map(p => p.categoria || 'General'))];
-
-    const buildGrouped = (lista, camtoPuntos) => {
-        if (!lista.length) return '<option value="" disabled>Sin productos cargados</option>';
-        let html = '<option value="">Seleccioná un producto…</option>';
-        categorias.forEach(cat => {
-            const grupo = lista.filter(p => (p.categoria || 'General') === cat);
-            if (grupo.length) {
-                html += `<optgroup label="— ${cat} —">${
-                    grupo.map(p => {
-                        const pts = p[camtoPuntos] ?? p.puntos ?? 0;
-                        return `<option value="${p.id}">${p.nombre} — ${pts} pts</option>`;
-                    }).join('')
-                }</optgroup>`;
-            }
-        });
-        return html;
-    };
-
-    // En cargar: productos con aparece 'carga' o 'ambos' (o sin campo aparece y canjeable cualquier cosa)
-    const prodCargar = productos.filter(p => {
-        const ap = p.aparece || (p.canjeable === false ? 'carga' : 'ambos');
-        return ap === 'carga' || ap === 'ambos';
-    });
-    // En canje: productos con aparece 'canje' o 'ambos'
-    const prodCanje = productos.filter(p => {
-        const ap = p.aparece || (p.canjeable === false ? 'carga' : 'ambos');
-        return ap === 'canje' || ap === 'ambos';
-    });
-
-    acreditar.innerHTML = buildGrouped(prodCargar, 'puntosCargar');
-    debitar.innerHTML   = buildGrouped(prodCanje,  'puntosCanje');
-    document.getElementById("previewPuntosAgregar")?.classList.add("hidden");
-    document.getElementById("previewPuntosRestar")?.classList.add("hidden");
-}
-
-// ── MODAL SELECTOR DE PRODUCTOS ───────────────────────────────────
-let modalModoActual = null;   // 'carga' | 'canje'
+// ── Panel POS de carga y canje ─────────────────────────────
+let posCat = 'Todos';
+let modalModoActual = 'carga';
 let productoSeleccionado = null;
+const escPos = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const ptsDe  = (p, esCarga) => (esCarga ? p.puntosCargar : p.puntosCanje) ?? p.puntos ?? 0;
 
-function abrirModalProductos(modo) {
-    if (esMozo) return; // mozos no pueden cargar ni canjear
-    if (modo === 'carga' && clienteActual && yaCargoHoy(clienteActual.historial)) {
-        showToast('Este cliente ya cargó hoy.', 'warn');
-        verificarLimiteCanje();
-        return;
-    }
-    modalModoActual = modo;
+function resetPos() {
+    modalModoActual = 'carga';
     productoSeleccionado = null;
-    document.getElementById('modalProdBuscador').value = '';
-
-    const esCarga = modo === 'carga';
-    const icono   = esCarga
-        ? `<div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="#34d399" stroke-width="2.5" stroke-linecap="round"/></svg></div>`
-        : `<div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 4l-4 4 4 4" stroke="#fb7185" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 8h14a4 4 0 014 4v1" stroke="#fb7185" stroke-width="2.5" stroke-linecap="round"/><path d="M17 20l4-4-4-4" stroke="#fb7185" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 16H7a4 4 0 01-4-4v-1" stroke="#fb7185" stroke-width="2.5" stroke-linecap="round"/></svg></div>`;
-
-    document.getElementById('modalProdIcono').innerHTML    = icono;
-    document.getElementById('modalProdTitulo').textContent = esCarga ? 'Cargar Compra' : 'Registrar Canje';
-    document.getElementById('modalProdSubtitulo').textContent = esCarga ? 'Seleccioná el producto consumido' : 'Seleccioná el premio a canjear';
-
-    renderModalGrid('');
-    document.getElementById('modalProductos').classList.remove('hidden');
-    lockScroll();
-    setTimeout(() => document.getElementById('modalProdBuscador').focus(), 150);
+    posCat = 'Todos';
+    document.getElementById('posBuscador').value = '';
+    cerrarDrawerMovimientos();
+    renderPos();
 }
+function populateSelects() { renderPos(); }
+function setPosModo(modo) { modalModoActual = modo; productoSeleccionado = null; posCat = 'Todos'; renderPos(); }
+function seleccionarPos(id) { productoSeleccionado = productos.find(p => p.id === id) || null; renderPos(); }
+function limpiarSeleccionPos() { productoSeleccionado = null; renderPos(); }
+function cerrarModalProductos() { limpiarSeleccionPos(); } // la usa confirmarOperacion
 
-function cerrarModalProductos() {
-    document.getElementById('modalProductos').classList.add('hidden');
-    document.getElementById('modalConfirmOp').classList.add('hidden');
-    unlockScroll();
-    modalModoActual = null;
-    productoSeleccionado = null;
-}
-
-function filtrarModalProductos() {
-    const q = document.getElementById('modalProdBuscador').value;
-    renderModalGrid(q);
-}
-
-function renderModalGrid(query) {
-    const grid  = document.getElementById('modalProdGrid');
-    const vacio = document.getElementById('modalProdVacio');
-    const q     = query.toLowerCase().trim();
+function renderPos() {
+    if (!clienteActual || esMozo) return;
+    modalModoActual = modalModoActual || 'carga';
+    const $ = id => document.getElementById(id);
     const esCarga = modalModoActual === 'carga';
+    const hoy = yaCargoHoy(clienteActual.historial);
+    const bloqueado = esCarga && hoy;
 
-    const lista = productos.filter(p => {
+    [['posTabCarga', esCarga, 'bg-emerald-500/20 text-emerald-300'], ['posTabCanje', !esCarga, 'bg-rose-500/20 text-rose-300']]
+        .forEach(([id, on, cls]) => $(id).className = `flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold ${on ? cls : 'text-slate-400'}`);
+    $('posEstado').textContent = hoy ? 'Ya cargó hoy' : 'Carga diaria disponible';
+    $('posEstado').className = `self-start px-3 py-1.5 rounded-full text-[11px] font-bold ${hoy ? 'bg-amber-500/15 text-amber-300' : 'bg-emerald-500/15 text-emerald-400'}`;
+    $('posBloqueo').classList.toggle('hidden', !bloqueado);
+    ['posControles', 'posGridWrap', 'posTicket'].forEach(id => $(id).classList.toggle('hidden', bloqueado));
+    if (bloqueado) return;
+
+    const delModo = productos.filter(p => {
         const ap = p.aparece || (p.canjeable === false ? 'carga' : 'ambos');
-        const ok = esCarga ? (ap === 'carga' || ap === 'ambos') : (ap === 'canje' || ap === 'ambos');
-        if (!ok) return false;
-        if (q) return p.nombre.toLowerCase().includes(q) || (p.categoria || '').toLowerCase().includes(q);
-        return true;
+        return ap === 'ambos' || ap === modalModoActual;
     });
+    const cats = ['Todos', ...new Set(delModo.map(p => p.categoria || 'General'))];
+    if (!cats.includes(posCat)) posCat = 'Todos';
+    $('posChips').innerHTML = cats.map(c => `<button type="button" data-cat="${escPos(c)}" class="px-3.5 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap ${c === posCat ? (esCarga ? 'bg-emerald-500/20 text-emerald-300' : 'bg-rose-500/20 text-rose-300') : 'bg-[#1a1b20] text-slate-400'}">${escPos(c)}</button>`).join('');
+    $('posChips').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { posCat = b.dataset.cat; renderPos(); } };
 
-    if (!lista.length) {
-        grid.innerHTML = '';
-        vacio.classList.remove('hidden');
-        return;
-    }
-    vacio.classList.add('hidden');
+    const q = $('posBuscador').value.toLowerCase().trim();
+    const lista = delModo.filter(p => (posCat === 'Todos' || (p.categoria || 'General') === posCat)
+        && `${p.nombre} ${p.categoria || ''}`.toLowerCase().includes(q));
+    const saldo = clienteActual.puntos || 0;
+    // Si el producto elegido cambió o se borró, se toma la versión actual
+    productoSeleccionado = delModo.find(p => p.id === productoSeleccionado?.id) || null;
 
-    // Agrupar por categoría
-    const cats = [...new Set(lista.map(p => p.categoria || 'General'))];
-    let html = '';
-    cats.forEach(cat => {
-        const grupo = lista.filter(p => (p.categoria || 'General') === cat);
-        html += `<p class="text-[9px] uppercase font-black tracking-widest mb-2 mt-4 first:mt-0" style="color:#475569">${cat}</p>`;
-        html += `<div class="grid grid-cols-2 gap-3">`;
-        grupo.forEach(p => {
-            const pts     = esCarga ? (p.puntosCargar ?? p.puntos ?? 0) : (p.puntosCanje ?? p.puntos ?? 0);
-            const color   = esCarga ? '#34d399' : '#fb7185';
-            const prefix  = esCarga ? '+' : '-';
-            const tieneImg = p.imagen && p.imagen.trim() !== '';
-            html += `
-                <button onclick="seleccionarProductoModal('${p.id}')"
-                    class="rounded-2xl overflow-hidden border border-white/6 hover:border-white/20 transition-all active:scale-95 text-left flex flex-col"
-                    style="background:rgba(255,255,255,0.03);">
-                    <div class="w-full h-24 bg-slate-900 flex items-center justify-center overflow-hidden flex-shrink-0">
-                        ${tieneImg
-                            ? `<img src="${p.imagen}" alt="${p.nombre}" loading="lazy" decoding="async" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<span style=\\'font-size:2rem\\'>🍔</span>'">`
-                            : `<span style="font-size:2rem">🍔</span>`}
-                    </div>
-                    <div class="p-3 flex flex-col gap-1 flex-1">
-                        <p class="text-[11px] font-bold text-white leading-tight">${p.nombre}</p>
-                        <p class="text-[10px] font-black mt-auto" style="color:${color}">${prefix}${pts} pts</p>
-                    </div>
-                </button>`;
-        });
-        html += `</div>`;
-    });
-    grid.innerHTML = html;
+    $('posGrid').innerHTML = lista.map(p => {
+        const pts = ptsDe(p, esCarga);
+        const sel = productoSeleccionado?.id === p.id;
+        const falta = esCarga ? 0 : Math.max(0, pts - saldo);
+        const borde = sel ? (esCarga ? 'border-emerald-400 bg-emerald-500/10' : 'border-rose-400 bg-rose-500/10') : 'border-white/10 bg-[#2f3038]';
+        const img = p.imagen?.trim()
+            ? `<img src="${escPos(p.imagen)}" alt="" loading="lazy" class="w-full h-full object-cover" onerror="this.replaceWith('🍔')">` : '🍔';
+        return `<button type="button" onclick="seleccionarPos('${p.id}')" class="text-left rounded-2xl overflow-hidden border-2 flex flex-col ${borde} ${falta && !sel ? 'opacity-60' : ''}">
+            <span class="relative flex items-center justify-center w-full h-28 bg-[#1a1b20] text-3xl">${img}
+                <span class="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${esCarga ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">${esCarga ? '+' : '-'}${pts} pts</span>
+            </span>
+            <span class="p-3 block">
+                <span class="block text-[10px] uppercase font-bold text-slate-400">${escPos(p.categoria || 'General')}</span>
+                <span class="block text-[13px] font-bold text-white leading-snug">${escPos(p.nombre)}</span>
+                ${esCarga ? '' : `<span class="block text-[11px] font-bold mt-1 ${falta ? 'text-amber-300' : 'text-emerald-400'}">${falta ? `Le faltan ${falta} pts` : 'Le alcanza ✓'}</span>`}
+            </span>
+        </button>`;
+    }).join('') || '<p class="col-span-full py-10 text-center text-sm text-slate-400">No se encontraron productos.</p>';
+
+    const p = productoSeleccionado;
+    $('posVacioTicket').classList.toggle('hidden', !!p);
+    $('posSel').classList.toggle('hidden', !p);
+    if (!p) return;
+    const pts = ptsDe(p, esCarga);
+    const alcanza = esCarga || pts <= saldo;
+    $('posSelNombre').textContent = p.nombre;
+    $('posSelPts').textContent = `${esCarga ? '+' : '-'}${pts} pts`;
+    $('posSelPts').className = `text-xs ${esCarga ? 'text-emerald-400' : 'text-rose-400'}`;
+    $('posSelSaldo').textContent = alcanza ? `Saldo: ${saldo} → ${esCarga ? saldo + pts : saldo - pts} pts` : `Saldo insuficiente, tiene ${saldo} pts`;
+    $('confirmOpBtn').disabled = !alcanza;
+    $('confirmOpBtn').className = !alcanza ? 'bg-slate-700' : esCarga ? 'bg-emerald-600' : 'bg-rose-600';
+    $('confirmOpBtnText').textContent = !alcanza ? 'Puntos insuficientes' : esCarga ? `Acreditar +${pts} pts` : `Confirmar canje -${pts} pts`;
 }
 
-function seleccionarProductoModal(id) {
-    const prod = productos.find(p => p.id === id);
-    if (!prod) return;
-    productoSeleccionado = prod;
-
-    const esCarga = modalModoActual === 'carga';
-    const pts     = esCarga ? (prod.puntosCargar ?? prod.puntos ?? 0) : (prod.puntosCanje ?? prod.puntos ?? 0);
-    const puede   = !esCarga ? (clienteActual && pts <= clienteActual.puntos) : true;
-
-    // Imagen
-    const imgWrap = document.getElementById('confirmOpImgWrap');
-    const img     = document.getElementById('confirmOpImg');
-    if (prod.imagen && prod.imagen.trim()) {
-        img.src = prod.imagen;
-        imgWrap.classList.remove('hidden');
-    } else {
-        imgWrap.classList.add('hidden');
-    }
-
-    // Textos
-    document.getElementById('confirmOpEtiqueta').textContent  = esCarga ? '✦ Cargando producto' : '⇄ Canjeando premio';
-    document.getElementById('confirmOpEtiqueta').style.color  = esCarga ? '#34d399' : '#fb7185';
-    document.getElementById('confirmOpNombre').textContent    = prod.nombre;
-    document.getElementById('confirmOpCategoria').textContent = prod.categoria || 'General';
-
-    // Puntos
-    const box = document.getElementById('confirmOpPuntosBox');
-    box.style.background = esCarga ? 'rgba(52,211,153,0.06)' : 'rgba(251,113,133,0.06)';
-    box.style.border     = esCarga ? '1px solid rgba(52,211,153,0.2)' : '1px solid rgba(251,113,133,0.2)';
-    document.getElementById('confirmOpPuntosLabel').textContent = esCarga ? 'Puntos a acreditar' : 'Puntos a descontar';
-    document.getElementById('confirmOpPuntosLabel').style.color = esCarga ? '#34d399' : '#fb7185';
-    document.getElementById('confirmOpPuntosVal').textContent   = `${esCarga ? '+' : '-'}${pts}`;
-    document.getElementById('confirmOpPuntosVal').style.color   = esCarga ? '#34d399' : (puede ? '#fb7185' : '#fbbf24');
-
-    const aviso = document.getElementById('confirmOpAviso');
-    if (!esCarga && !puede) {
-        aviso.textContent = '⚠ Puntos insuficientes para este canje';
-        aviso.style.color = '#fbbf24';
-        aviso.classList.remove('hidden');
-    } else {
-        aviso.classList.add('hidden');
-    }
-
-    // Botón confirmar
-    const btn = document.getElementById('confirmOpBtn');
-    document.getElementById('confirmOpBtnText').textContent = esCarga ? 'Acreditar' : 'Canjear';
-    btn.disabled = !puede && !esCarga;
-    if (esCarga) {
-        btn.className = 'flex-2 flex-grow py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30';
-    } else if (puede) {
-        btn.className = 'flex-2 flex-grow py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30';
-    } else {
-        btn.className = 'flex-2 flex-grow py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 bg-slate-700 text-slate-400 cursor-not-allowed opacity-60';
-    }
-
-    document.getElementById('modalProductos').classList.add('hidden');
-    document.getElementById('modalConfirmOp').classList.remove('hidden');
+function abrirDrawerMovimientos() {
+    document.getElementById('drawerCliente').textContent = clienteActual?.nombre || '';
+    document.getElementById('drawerMov').classList.remove('hidden');
+    lockScroll();
 }
-
-function volverAModalProductos() {
-    document.getElementById('modalConfirmOp').classList.add('hidden');
-    document.getElementById('modalProductos').classList.remove('hidden');
+function cerrarDrawerMovimientos() {
+    const d = document.getElementById('drawerMov');
+    if (d.classList.contains('hidden')) return;
+    d.classList.add('hidden');
+    unlockScroll();
 }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarDrawerMovimientos(); });
 
 async function confirmarOperacion() {
     if (!productoSeleccionado || !modalModoActual || !clienteActual) return;
@@ -2031,13 +1961,7 @@ function yaCargoHoy(historial) {
     );
 }
 
-function verificarLimiteCanje() {
-    if (!clienteActual) return;
-    const bloqueado = yaCargoHoy(clienteActual.historial);
-
-    document.getElementById("contenedorCargarNormal")?.classList.toggle("hidden", bloqueado);
-    document.getElementById("mensajeBloqueoCargar")?.classList.toggle("hidden", !bloqueado);
-}
+function verificarLimiteCanje() { renderPos(); }
 
 // ── Términos y Condiciones ──────────────────────────────────
 let tycData = [];
