@@ -419,11 +419,6 @@
         #activaPanel > * { grid-column: 1 / -1; margin: 0 !important; }
         #activaPanel > .act-chip { grid-column: 1; grid-row: 1; }
         #activaPanel > .act-volver { grid-column: 2; grid-row: 1; width: auto; padding: 9px 14px !important; border-radius: 999px; font-size: 10px; }
-        #activaPanel .mqb-wallet-back { height: 46px; border-radius: 24px 24px 0 0; }
-        #activaPanel .mqb-wallet-card, #panelActivacion .mqb-wallet-card { margin-top: -34px; border-radius: 24px; padding: 14px 18px 16px; }
-        #activaPanel .mqb-wc-mid, #panelActivacion .mqb-wc-mid { margin-top: 12px; }
-        #activaPanel .mqb-wc-points, #panelActivacion .mqb-wc-points { font-size: 36px; }
-        #activaPanel .mqb-wc-name, #panelActivacion .mqb-wc-name { margin-top: 10px; }
         #activaPanel .mqb-row { border-radius: 18px; padding: 8px 8px 8px 10px; }
         #clienteAcciones > * { margin-top: 0 !important; }
         #clienteAcciones > * + * { margin-top: 16px !important; }
@@ -435,7 +430,6 @@
         .mqb-mov-title > span:first-child { white-space: normal !important; }
 
         /* ── Activación ── */
-        #panelActivacion .mqb-wallet-back { height: 44px; }
         #panelActivacion .mb-8 { margin-bottom: 16px !important; }
         #panelActivacion .mb-6 { margin-bottom: 10px !important; }
 
@@ -581,7 +575,7 @@
                         <div class="mqb-wallet-card">
                             <div class="mqb-wc-row">
                                 <img class="mqb-wc-logo" src="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public" alt="">
-                                <p class="mqb-wc-number">Más que Burgers</p>
+                                <p id="adminNumero" class="mqb-wc-number">0000 0000</p>
                             </div>
                             <div class="mqb-wc-row mqb-wc-mid">
                                 <div class="min-w-0">
@@ -591,7 +585,7 @@
                                 <div class="mqb-wc-pin">
                                     <p class="mqb-wc-label">PIN</p>
                                     <div class="flex items-center justify-end gap-2">
-                                        <span id="adminPin" class="mqb-pin-txt">••••</span>
+                                        <span id="adminPin" class="mqb-pin-txt">● ● ● ●</span>
                                         <button id="btnVerPin" type="button" onclick="togglePin()" title="Ver/ocultar PIN" aria-label="Ver u ocultar PIN" class="mqb-pin-btn">
                                             <svg id="iconOjoAbierto" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
                                             <svg id="iconOjoCerrado" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19M1 1l22 22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -599,7 +593,13 @@
                                     </div>
                                 </div>
                             </div>
-                            <h2 id="adminNombre" class="mqb-wc-name">---</h2>
+                            <div class="mqb-wc-bottom mqb-con-foto">
+                                <div class="min-w-0">
+                                    <p class="mqb-wc-label">Titular</p>
+                                    <h2 id="adminNombre" class="mqb-wc-name">---</h2>
+                                </div>
+                                <button type="button" id="adminFoto" class="cli-foto" onclick="ampliarFoto(this)" aria-label="Ampliar foto del cliente"></button>
+                            </div>
                         </div>
                     </div>
 
@@ -621,6 +621,11 @@
                     <button onclick="volverAlInicio()" class="act-volver w-full flex items-center justify-center gap-2 p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-white/20 text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest transition-all group">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="transition-transform group-hover:-translate-x-0.5"><path d="M19 12H5M12 5l-7 7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         Nueva búsqueda
+                    </button>
+                    <button type="button" id="btnMovimientos" onclick="abrirDrawerMovimientos()" class="w-full flex items-center gap-3 text-left bg-[#24252c] rounded-[22px] p-3.5 border border-white/10 hover:border-[#ffd25a]">
+                        <span class="w-11 h-11 rounded-2xl bg-[#ffd25a]/15 text-[#ffd25a] text-xl flex items-center justify-center">↺</span>
+                        <span class="flex-1"><span class="block text-sm font-semibold text-white">Ver movimientos</span><span class="block text-xs text-slate-400">Historial completo y anulación</span></span>
+                        <span id="badgeMovCount" class="px-2.5 py-1 rounded-full text-xs font-bold bg-[#2f3038] text-[#ffd25a]"></span>
                     </button>
                 </div>
             </div>
@@ -645,10 +650,13 @@
                                     </div>
                                     <div class="mqb-wc-pin">
                                         <p class="mqb-wc-label">PIN</p>
-                                        <span class="mqb-pin-txt">••••</span>
+                                        <span class="mqb-pin-txt">● ● ● ●</span>
                                     </div>
                                 </div>
-                                <h2 id="previewNombre" class="mqb-wc-name">Nombre del cliente</h2>
+                                <div class="mqb-wc-bottom">
+                                    <p class="mqb-wc-label">Titular</p>
+                                    <h2 id="previewNombre" class="mqb-wc-name">Nombre del cliente</h2>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -679,59 +687,46 @@
                     </div>
                 </div>
 
-                <div id="clienteAcciones" class="hidden space-y-8 animate-in fade-in duration-700">
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-
-                        <!-- Botón Cargar -->
-                        <div id="contenedorCargarNormal">
-                            <button type="button" onclick="abrirModalProductos('carga')" class="mqb-action">
-                                <span class="mqb-action-ico mqb-ico-ok">
-                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                                </span>
-                                <span class="min-w-0">
-                                    <p class="mqb-action-title">Cargar compra</p>
-                                    <p class="mqb-action-sub">Elegí el producto que compró</p>
-                                </span>
-                                <span class="mqb-action-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
-                            </button>
-                        </div>
-
-                        <!-- Bloqueo carga diaria -->
-                        <div id="mensajeBloqueoCargar" class="hidden">
-                            <div class="mqb-action is-static" role="status">
-                                <span class="mqb-action-ico mqb-ico-warn">
-                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-                                </span>
-                                <span class="min-w-0">
-                                    <p class="mqb-action-title">Ya cargó hoy</p>
-                                    <p class="mqb-action-sub">Se permite 1 carga por día. Puede volver a sumar mañana.</p>
-                                </span>
+                <div id="clienteAcciones" class="hidden">
+                    <div class="pos">
+                        <div class="p-4 sm:p-5 border-b border-white/10 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="grid grid-cols-2 bg-[#1a1b20] p-1 rounded-2xl gap-1">
+                                    <button type="button" id="posTabCarga" onclick="setPosModo('carga')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Cargar compra</button>
+                                    <button type="button" id="posTabCanje" onclick="setPosModo('canje')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.500-5a2.500 2.500 0 0 1 0 5"/></svg>Registrar canje</button>
+                                </div>
+                                <span id="posEstado"></span>
+                            </div>
+                            <div id="posControles" class="space-y-3">
+                                <input id="posBuscador" type="text" placeholder="Buscar producto o categoría..." oninput="renderPos()" class="w-full px-4 py-2.5 rounded-2xl bg-[#1a1b20] border border-white/10 text-sm text-white outline-none focus:border-[#ffd25a]">
+                                <div id="posChips" class="flex gap-2 overflow-x-auto pb-1"></div>
                             </div>
                         </div>
-
-                        <!-- Botón Canje -->
-                        <button type="button" onclick="abrirModalProductos('canje')" class="mqb-action">
-                            <span class="mqb-action-ico mqb-ico-bad">
-                                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
-                            </span>
-                            <span class="min-w-0">
-                                <p class="mqb-action-title">Registrar canje</p>
-                                <p class="mqb-action-sub">Elegí el premio que se lleva</p>
-                            </span>
-                            <span class="mqb-action-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
-                        </button>
-
-                    </div>
-                    <section>
-                        <div class="mqb-head">
-                            <h3 class="mqb-title">Historial</h3>
-                            <button id="btnAnularGestion" type="button" onclick="anularDesdeGestion()" class="mqb-pill-warn">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></svg>
-                                Anular último
-                            </button>
+                        <div id="posBloqueo" class="hidden p-10 text-center space-y-3">
+                            <h3 class="text-lg font-bold text-white">Ya cargó hoy</h3>
+                            <p class="text-sm text-slate-400">Se permite 1 carga por día. Puede volver a sumar mañana.</p>
+                            <button type="button" onclick="setPosModo('canje')" class="px-5 py-3 rounded-full bg-rose-500/20 text-rose-300 text-xs font-bold">Ir a Registrar canje</button>
                         </div>
-                        <div id="historial" class="mqb-list"></div>
-                    </section>
+                        <div id="posGridWrap" class="p-4 sm:p-5 max-h-[520px] overflow-y-auto">
+                            <div id="posGrid" class="grid grid-cols-2 xl:grid-cols-3 gap-3"></div>
+                        </div>
+                        <div id="posTicket" class="pos-ticket">
+                            <p id="posVacioTicket" class="text-xs text-slate-400 py-2">Seleccioná un producto para preparar la operación.</p>
+                            <div id="posSel" class="hidden flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-white"><span id="posSelNombre"></span> <span id="posSelPts"></span></p>
+                                    <p id="posSelSaldo" class="text-xs text-slate-400 mt-0.5"></p>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button type="button" onclick="limpiarSeleccionPos()" aria-label="Quitar selección" class="w-11 h-11 flex items-center justify-center rounded-xl bg-[#2f3038] text-slate-300"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+                                    <button type="button" id="confirmOpBtn" onclick="confirmarOperacion()">
+                                        <span id="confirmOpBtnText"></span>
+                                        <div id="confirmOpSpinner" class="btn-spinner hidden"></div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Cargando: se ve mientras se abre una tarjeta -->
@@ -1232,90 +1227,17 @@
     </main>
 
     <!-- ══ MODAL SELECTOR DE PRODUCTOS ══════════════════════════════ -->
-    <div id="modalProductos" class="hidden fixed inset-0 z-[99990] flex items-end sm:items-center justify-center p-0 sm:p-6"
-         style="background:rgba(0,0,0,0.85);backdrop-filter:blur(10px);">
-
-        <div class="w-full sm:max-w-lg rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col"
-             style="background:#09090f;border:1px solid rgba(255,255,255,0.07);max-height:92vh;">
-
-            <!-- Header modal -->
-            <div id="modalProdHeader" class="flex items-center justify-between px-7 pt-7 pb-4 flex-shrink-0">
-                <div class="flex items-center gap-3">
-                    <div id="modalProdIcono" class="w-10 h-10 rounded-xl flex items-center justify-center"></div>
-                    <div>
-                        <p id="modalProdTitulo" class="text-base font-black uppercase italic tracking-tight text-white"></p>
-                        <p id="modalProdSubtitulo" class="text-[10px] text-slate-500 font-semibold uppercase tracking-widest"></p>
-                    </div>
-                </div>
-                <button onclick="cerrarModalProductos()"
-                    class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/8 flex items-center justify-center text-slate-400 hover:text-white transition-all">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                </button>
+    <div id="drawerMov" class="hidden" onclick="if(event.target===this)cerrarDrawerMovimientos()">
+        <div class="drawer">
+            <div class="flex items-center justify-between p-5 border-b border-white/10">
+                <div><h2 class="text-base font-bold text-white">Movimientos</h2><p id="drawerCliente" class="text-xs text-slate-400"></p></div>
+                <button type="button" onclick="cerrarDrawerMovimientos()" aria-label="Cerrar movimientos" class="w-9 h-9 flex items-center justify-center rounded-full bg-[#2f3038]"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
             </div>
-
-            <!-- Buscador -->
-            <div class="px-7 pb-4 flex-shrink-0">
-                <div class="relative">
-                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" width="16" height="16" viewBox="0 0 24 24" fill="none">
-                        <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
-                        <path d="M20 20l-3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                    </svg>
-                    <input id="modalProdBuscador" type="text" placeholder="Buscá el producto…"
-                        oninput="filtrarModalProductos()"
-                        class="w-full pl-11 pr-4 py-3 rounded-2xl text-sm font-semibold text-white placeholder:text-slate-600 outline-none transition-all"
-                        style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
-                </div>
+            <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-white/10">
+                <p class="text-xs text-slate-400">Solo se puede anular el último movimiento.</p>
+                <button id="btnAnularGestion" type="button" onclick="anularDesdeGestion()" class="mqb-pill-warn">Anular último</button>
             </div>
-
-            <!-- Grid de productos -->
-            <div id="modalProdGrid" class="overflow-y-auto px-7 pb-7 flex-1" style="scrollbar-width:thin;scrollbar-color:#1e293b transparent;">
-                <!-- se llena con JS -->
-            </div>
-
-            <!-- Footer vacío (por si no hay resultados) -->
-            <div id="modalProdVacio" class="hidden px-7 pb-10 text-center text-slate-600 text-sm italic font-semibold">
-                No se encontraron productos.
-            </div>
-        </div>
-    </div>
-
-    <!-- ══ MODAL CONFIRMACIÓN DE OPERACIÓN ═══════════════════════════ -->
-    <div id="modalConfirmOp" class="hidden fixed inset-0 z-[99991] flex items-end sm:items-center justify-center p-0 sm:p-6"
-         style="background:rgba(0,0,0,0.9);backdrop-filter:blur(12px);">
-
-        <div class="w-full sm:max-w-sm rounded-t-[2.5rem] sm:rounded-[2.5rem] p-8 space-y-6 flex-shrink-0"
-             style="background:#09090f;border:1px solid rgba(255,255,255,0.07);">
-
-            <!-- Imagen producto seleccionado -->
-            <div id="confirmOpImgWrap" class="hidden w-full h-40 rounded-2xl overflow-hidden bg-slate-900 border border-white/5">
-                <img id="confirmOpImg" src="" alt="" class="w-full h-full object-cover">
-            </div>
-
-            <div class="text-center space-y-1">
-                <p id="confirmOpEtiqueta" class="text-[10px] uppercase font-black tracking-widest"></p>
-                <p id="confirmOpNombre" class="text-2xl font-black italic uppercase tracking-tight text-white leading-tight"></p>
-                <p id="confirmOpCategoria" class="text-[10px] text-slate-500 uppercase font-bold tracking-widest"></p>
-            </div>
-
-            <!-- Puntos destacados -->
-            <div id="confirmOpPuntosBox" class="rounded-2xl px-6 py-5 text-center">
-                <p id="confirmOpPuntosLabel" class="text-[10px] uppercase font-black tracking-widest mb-1"></p>
-                <p id="confirmOpPuntosVal" class="text-5xl font-black tracking-tight"></p>
-                <p id="confirmOpAviso" class="text-[10px] font-bold mt-2 hidden"></p>
-            </div>
-
-            <!-- Botones -->
-            <div class="flex gap-3">
-                <button onclick="volverAModalProductos()"
-                    class="flex-1 py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest text-slate-400 transition-all border border-white/8 hover:bg-white/5">
-                    ← Volver
-                </button>
-                <button id="confirmOpBtn" onclick="confirmarOperacion()"
-                    class="flex-2 flex-grow py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2">
-                    <span id="confirmOpBtnText"></span>
-                    <div id="confirmOpSpinner" class="btn-spinner hidden"></div>
-                </button>
-            </div>
+            <div id="historial" class="flex-1 overflow-y-auto"></div>
         </div>
     </div>
 
@@ -1470,6 +1392,60 @@
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 
+    <style>
+        .cli-foto { flex-shrink:0; border-radius:50%; overflow:hidden; padding:0; display:flex; align-items:center; justify-content:center; background:#1e293b; color:#cbd5e1; font-weight:800; border:2px solid rgba(148,163,184,.35); }
+        .cli-foto img { width:100%; height:100%; object-fit:cover; }
+        .cli-foto:not(:disabled) { cursor:zoom-in; }
+        #fotoGrande { position:fixed; inset:0; z-index:100000; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; cursor:zoom-out; }
+        #fotoGrande img { width:min(85vw,85vh,384px); aspect-ratio:1; border-radius:24px; object-fit:cover; }
+    </style>
+    <style>
+        /* Tarjeta igual a la de la app */
+        .mqb-wallet { max-width:500px; margin-left:auto; margin-right:auto; }
+        .mqb-wallet-card::after { inset:0; width:auto; height:auto; border-radius:0; opacity:.05; mix-blend-mode:overlay;
+            background:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+        .mqb-pin-txt { font-family:'Poppins',sans-serif; font-size:12px; letter-spacing:0; font-weight:400; color:rgba(255,255,255,.85); }
+        .mqb-pin-btn, .mqb-pin-btn:hover { width:20px; height:20px; background:transparent; display:inline-flex; align-items:center; justify-content:center; }
+        .mqb-pin-btn svg { width:12px; height:12px; }
+        .mqb-wc-bottom { position:relative; z-index:2; margin-top:24px; min-height:46px; }
+        .mqb-con-foto { display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+        .mqb-con-foto .cli-foto { width:76px; height:76px; font-size:28px; background:rgba(255,255,255,.16); color:#fff; border:3px solid #ffd25a; }
+        .mqb-wallet .mqb-wc-bottom .mqb-wc-name { margin:0; font-size:15px; }
+    </style>
+    <style>
+        /* Columna más ancha solo con una tarjeta abierta */
+        @media (min-width:1024px) {
+            #section-gestion:has(#activaPanel:not(.hidden)) > #columnaIzquierda { grid-column: span 5 / span 5; }
+            #section-gestion:has(#activaPanel:not(.hidden)) > #columnaDerecha { grid-column: span 7 / span 7; }
+        }
+    </style>
+    <style>
+        .pos { background:#24252c; border:1px solid rgba(255,255,255,.08); border-radius:28px; overflow:clip; }
+        .pos-ticket { position:sticky; bottom:0; z-index:10; padding:16px; background:#1f2027; border-top:1px solid rgba(255,255,255,.1); }
+        @media (max-width:767px) { .pos-ticket { bottom:calc(80px + env(safe-area-inset-bottom)); } }
+        #confirmOpBtn { flex:1; min-width:180px; min-height:44px; padding:0 20px; border-radius:12px; color:#fff; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:8px; }
+        #confirmOpBtn:disabled { opacity:.6; cursor:not-allowed; }
+        #drawerMov { position:fixed; inset:0; z-index:9000; display:flex; justify-content:flex-end; align-items:flex-end; background:rgba(5,5,8,.78); backdrop-filter:blur(10px); }
+        #drawerMov.hidden { display:none; }
+        #drawerMov .drawer { width:100%; max-width:448px; max-height:88dvh; display:flex; flex-direction:column; background:#24252c; border-radius:28px 28px 0 0; }
+        @media (min-width:768px) { #drawerMov .drawer { height:100%; max-height:100%; border-radius:28px 0 0 28px; } }
+        #modalConfirm { z-index:100001 !important; }
+    </style>
+    <style>
+        /* Barras de desplazamiento */
+        ::-webkit-scrollbar { width:10px; height:8px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:#4a4b57; border-radius:999px; border:2px solid transparent; background-clip:padding-box; }
+        ::-webkit-scrollbar-thumb:hover { background-color:#ffd25a; }
+        ::-webkit-scrollbar-button { display:none; }
+        ::-webkit-scrollbar-corner { background:transparent; }
+        #posChips::-webkit-scrollbar { height:6px; }
+        #posGridWrap, #historial { overscroll-behavior:contain; }
+        /* Firefox no admite lo anterior */
+        @supports not selector(::-webkit-scrollbar) {
+            * { scrollbar-width:thin; scrollbar-color:#4a4b57 transparent; }
+        }
+    </style>
     <script src="db.js"></script>
     <script src="admin.js"></script>
     <script src="avisos.js"></script>
