@@ -1,0 +1,1548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Gestionar puntos | Más que Burgers</title>
+     <link rel="icon" href="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public" type="image/x-icon">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1a1b20">
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #050508; color: #f8fafc; }
+        .glass { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .card-mini {
+            background: linear-gradient(145deg, #111827 0%, #020617 100%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+        /* Estilos para pestañas */
+        .tab-active { color: #3b82f6; border-bottom: 2px solid #3b82f6; }
+        /* Filtros stock */
+        .filtro-btn { background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); color: #64748b; }
+        .filtro-btn:hover { background: rgba(255,255,255,0.06); color: #94a3b8; }
+        .filtro-active { background: rgba(59,130,246,0.1) !important; border-color: rgba(59,130,246,0.3) !important; color: #60a5fa !important; }
+
+        /* ── Loader overlay ── */
+        #global-loader {
+            position: fixed; inset: 0; z-index: 99999;
+            background: #050508;
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 2rem;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        #global-loader.hidden-loader { opacity: 0; visibility: hidden; pointer-events: none; }
+        .loader-ring {
+            width: 52px; height: 52px;
+            border: 3px solid rgba(255,255,255,0.05);
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .btn-spinner {
+            width: 16px; height: 16px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            display: inline-block; flex-shrink: 0;
+        }
+        /* Skeleton shimmer para la tabla */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.07) 50%, rgba(255,255,255,0.03) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+            border-radius: 0.5rem;
+        }
+        @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+        /* Entrada suave: el CDN de Tailwind no trae las clases animate-in */
+        .animate-in { animation: mqbEntrar .35s ease backwards; }
+        @keyframes mqbEntrar { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) { .animate-in { animation: none; } }
+    </style>
+
+    <style id="mqb-rediseno-admin">
+        /* ══════════ TARJETA (mismo diseño que la app del cliente) ══════════ */
+        .mqb-wallet { position: relative; width: 100%; font-family: 'Poppins', sans-serif; }
+        .mqb-wallet-back { height: 62px; background: #ffd25a; border-radius: 30px 30px 0 0; }
+        .mqb-wallet-card {
+            position: relative; margin-top: -42px; border-radius: 30px;
+            padding: 20px 22px 22px; color: #fff; overflow: hidden;
+            background: linear-gradient(150deg, #3d78ff 0%, #2250e6 50%, #1b34b0 100%);
+            box-shadow: 0 18px 40px -14px rgba(37,99,235,.55);
+        }
+        .mqb-wallet-card::after {
+            content: ""; position: absolute; top: -80px; right: -60px; width: 220px; height: 220px; border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,.14) 0%, transparent 70%); pointer-events: none;
+        }
+        .mqb-wc-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: relative; z-index: 2; }
+        .mqb-wc-logo { height: 34px; width: 34px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px; flex-shrink: 0; }
+        .mqb-wc-number { font-size: 13px; letter-spacing: .14em; color: rgba(255,255,255,.88); font-weight: 500; margin: 0; white-space: nowrap; }
+        .mqb-wc-mid { margin-top: 24px; align-items: flex-end; }
+        .mqb-wc-label { font-size: 12px; color: rgba(255,255,255,.72); margin: 0 0 2px; font-weight: 400; }
+        .mqb-wc-points { display: block; font-size: 44px; font-weight: 600; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+        .mqb-wc-pin { text-align: right; flex-shrink: 0; }
+        .mqb-pin-txt { font-family: ui-monospace, monospace; font-size: 15px; letter-spacing: .22em; color: #fff; font-weight: 600; }
+        .mqb-pin-btn { width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255,255,255,.16); color: #fff;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .2s; }
+        .mqb-pin-btn:hover { background: rgba(255,255,255,.28); }
+        .mqb-wc-name { position: relative; z-index: 2; margin: 22px 0 0; font-size: 16px; font-weight: 500; line-height: 1.25;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: none; letter-spacing: 0; font-style: normal; }
+
+        /* Fila de teléfono (tarjeta de superficie como en la app) */
+        .mqb-row { display: flex; align-items: center; gap: 12px; background: #111115; border-radius: 22px; padding: 12px 12px 12px 14px; font-family: 'Poppins', sans-serif; }
+        .mqb-row-ico { width: 40px; height: 40px; border-radius: 50%; background: #1b1b21; color: #c9c9d2; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .mqb-row-label { font-size: 11px; color: #8b8b96; margin: 0; }
+        .mqb-row-value { font-size: 15px; font-weight: 500; color: #fff; margin: 1px 0 0; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mqb-row-btn { width: 40px; height: 40px; border-radius: 50%; border: 0; background: #1b1b21; display: flex; align-items: center; justify-content: center; flex-shrink: 0; cursor: pointer; transition: background .2s; }
+        .mqb-row-btn:hover { background: #26262e; }
+
+        /* ══════════ VISTA PREVIA DEL ANUNCIO (copia del CSS de index.html) ══════════ */
+        .mqb-prev {
+            --bg: #050508; --surface: #111115; --surface-2: #1b1b21; --accent: #ffd25a; --accent-ink: #ffd25a;
+            --accent-tint: rgba(255,210,90,.14); --muted: #8b8b96; --text: #ffffff; --text-3: #7b7b88;
+            --ease-out: cubic-bezier(.22,1,.36,1);
+            font-family: 'Poppins', sans-serif; color: var(--text);
+            background: var(--bg); border-radius: 32px; padding: 18px 16px 20px;
+            width: 100%; max-width: 390px; margin: 0 auto;
+            border: 1px solid rgba(255,255,255,.08);
+            transition: background .25s, color .25s;
+        }
+        .mqb-prev[data-theme="light"] {
+            --bg: #eeeef2; --surface: #ffffff; --surface-2: #f0f0f5; --accent-ink: #a86f00;
+            --accent-tint: rgba(255,190,50,.22); --muted: #6b6b76; --text: #0b0b0e; --text-3: #7a7a88;
+            border-color: transparent;
+        }
+        .mqb-prev .m-section-head { display: flex; justify-content: space-between; align-items: center; margin: 0 4px 12px; }
+        .mqb-prev .m-title { font-size: 16px; font-weight: 600; color: var(--text); margin: 0; }
+        .mqb-prev .ad-sug-label { font-size: 11px; font-weight: 500; color: var(--text-3); letter-spacing: .02em; }
+
+        .mqb-prev .ad-banner {
+            --ad-c: var(--ad-accent, var(--accent));
+            position: relative; overflow: hidden; display: flex; flex-wrap: wrap; row-gap: 12px; align-items: center;
+            background: var(--surface); border-radius: 26px; padding: 12px; gap: 14px;
+        }
+        .mqb-prev[data-theme="light"] .ad-banner { box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 10px 26px -16px rgba(0,0,0,.22); }
+        .mqb-prev .ad-banner::after {
+            content: ''; position: absolute; top: -60px; right: -50px; width: 200px; height: 200px; border-radius: 50%; pointer-events: none;
+            background: radial-gradient(circle, color-mix(in srgb, var(--ad-c) 18%, transparent) 0%, transparent 68%);
+        }
+        .mqb-prev .ad-banner-img-wrap {
+            flex-shrink: 0; width: 96px; height: 96px; align-self: center; position: relative; overflow: hidden;
+            border-radius: 20px; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--muted);
+        }
+        .mqb-prev .ad-banner-img-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .mqb-prev .ad-banner-img-wrap img.hidden { display: none; }
+        .mqb-prev .ad-banner-content { flex: 1; min-width: 0; padding: 2px 8px 2px 0; display: flex; flex-direction: column; justify-content: center; gap: 7px; position: relative; z-index: 1; }
+        .mqb-prev .ad-banner-tag { display: inline-flex; align-items: center; gap: 5px; width: fit-content; border-radius: 999px; padding: 3px 10px 3px 8px;
+            background: color-mix(in srgb, var(--ad-c) 16%, transparent); }
+        .mqb-prev .ad-banner-tag-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; background: var(--ad-c); box-shadow: 0 0 8px var(--ad-c); animation: mqbPulse 2.5s ease-in-out infinite; }
+        @keyframes mqbPulse { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
+        .mqb-prev .ad-banner-tag-text { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ad-accent, var(--accent-ink)); }
+        .mqb-prev .ad-banner-title { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; color: var(--text);
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .mqb-prev .ad-banner-sub { margin: 0; font-size: 12px; line-height: 1.45; color: var(--muted);
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .mqb-prev .ad-banner-sub:empty { display: none; }
+        .mqb-prev .ad-banner-btns { display: flex; flex-wrap: nowrap; gap: 8px; flex: 1 1 100%; width: 100%; position: relative; z-index: 2; }
+        .mqb-prev .ad-banner-btns:empty { display: none; }
+        .mqb-prev .ad-btn {
+            flex: 1 1 0; min-width: 0; min-height: 44px; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; text-align: center;
+            padding: 10px 12px; border-radius: 999px; border: 1.5px solid var(--ad-c);
+            white-space: normal; overflow-wrap: anywhere; display: flex; align-items: center; justify-content: center;
+        }
+        .mqb-prev .ad-btn-pri { background: var(--ad-c); color: var(--ad-on, #111); }
+        .mqb-prev .ad-btn-sec { background: transparent; color: var(--ad-accent, var(--accent-ink)); }
+
+        /* Selector claro/oscuro de la vista previa */
+        .mqb-seg { display: inline-flex; gap: 4px; background: rgba(255,255,255,.05); padding: 4px; border-radius: 999px; }
+        .mqb-seg button { font-size: 11px; font-weight: 700; padding: 6px 14px; border-radius: 999px; border: 0; background: none; color: #64748b; cursor: pointer; transition: background .2s, color .2s; }
+        .mqb-seg button.on { background: #fff; color: #0a0a0a; }
+
+/* ══════════ ANUNCIO EN MODAL (tarjeta) ══════════ */
+.adm-card { --ad-c: var(--ad-accent, var(--accent)); position: relative; width: 100%; max-width: 400px; background: var(--surface); color: var(--text); border: 1px solid var(--line, rgba(255,255,255,.08)); border-radius: 30px; overflow: hidden; font-family: inherit; text-align: left; }
+.adm-media { position: relative; display: flex; align-items: center; justify-content: center; min-height: 120px; background: var(--surface-2); }
+.adm-media img { display: block; width: 100%; height: auto; max-height: 50vh; object-fit: contain; }
+.adm-x { position: absolute; top: 12px; right: 12px; z-index: 3; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgba(10,10,14,.62); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .15s; }
+.adm-x:active { transform: scale(.92); }
+.adm-body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; }
+.adm-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 24px; }
+.adm-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 75%; padding: 4px 11px 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--ad-c) 16%, transparent); color: var(--ad-accent, var(--accent-ink)); font-size: 11.5px; font-weight: 600; }
+.adm-chip i { width: 6px; height: 6px; flex-shrink: 0; border-radius: 50%; background: var(--ad-c); box-shadow: 0 0 8px var(--ad-c); }
+.adm-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-count { font-size: 11.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+.adm-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; color: var(--text); overflow-wrap: anywhere; }
+.adm-text { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.adm-text:empty, .adm-text[hidden] { display: none; }
+.adm-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.adm-btns:empty { display: none; }
+.adm-btns .ad-btn { flex: none; width: 100%; min-width: 0; }
+.adm-close { display: block; width: 100%; margin: 2px 0 0; padding: 13px; border: 0; border-radius: 999px; background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: center; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .1s; }
+.adm-close:active { transform: scale(.98); }
+
+.mqb-prev .adm-card { max-width: 100%; }
+.mqb-prev .adm-media img { max-height: 240px; }
+.mqb-prev .adm-media img.hidden { display: none; }
+.mqb-prev .adm-x { background: rgba(10,10,14,.62); }
+
+/* Vista previa de Sugerencias */
+.feed-in { position: relative; width: 100%; aspect-ratio: 1; overflow: hidden; border-radius: 28px; background: var(--surface-2); }
+.feed-in > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.feed-in > img.hidden, .feed-txt.hidden { display: none; }
+.feed-txt { position: absolute; inset: 0 0 auto 0; padding: 22px 22px 54px; text-align: left; }
+.feed-txt h4 { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.18; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.feed-txt p { margin: 8px 0 0; font-size: 13px; line-height: 1.45; }
+.feed-txt span { display: inline-block; margin-top: 12px; font-size: 13.5px; font-weight: 600; }
+.feed-claro .feed-txt { color: #fff; background: linear-gradient(180deg, rgba(0,0,0,.65), rgba(0,0,0,.35) 60%, transparent); }
+.feed-oscuro .feed-txt { color: #1d1d26; background: linear-gradient(180deg, rgba(255,255,255,.82), rgba(255,255,255,.5) 60%, transparent); }
+
+/* Interruptores del formulario de anuncios */
+.adsw-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255,255,255,.02); border: 1px solid rgba(255,255,255,.05); cursor: pointer; }
+.adsw-txt { display: flex; flex-direction: column; min-width: 0; }
+.adsw-txt b { font-size: 12px; font-weight: 800; color: #e2e8f0; }
+.adsw-txt small { margin-top: 2px; font-size: 10.5px; line-height: 1.4; color: #64748b; }
+.adsw { -webkit-appearance: none; appearance: none; position: relative; flex-shrink: 0; width: 44px; height: 24px; border-radius: 999px; background: #1e293b; border: 1px solid rgba(255,255,255,.1); cursor: pointer; outline: none; transition: background .25s, border-color .25s; }
+.adsw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #475569; transition: transform .25s, background .25s; }
+.adsw:checked { background: rgba(37,99,235,.28); border-color: rgba(37,99,235,.45); }
+.adsw:checked::after { transform: translateX(20px); background: #2563eb; }
+.adsw:focus-visible { box-shadow: 0 0 0 2px rgba(37,99,235,.55); }
+
+/* Publicidad: lista, pasos y barra de guardado */
+.ad-principal { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 22px; border: 0; border-radius: 14px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; flex-shrink: 0; }
+.ad-principal:hover { background: #3b82f6; }
+.ad-btn-simple { min-height: 40px; padding: 8px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.12); background: rgba(255,255,255,.05); color: #e6e6ec; font-size: 13px; font-weight: 700; cursor: pointer; }
+.ad-btn-simple:hover { background: rgba(255,255,255,.12); }
+.ad-btn-simple:disabled { opacity: .3; cursor: default; }
+.ad-fila { background: #24252c; border: 1px solid rgba(255,255,255,.07); border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.ad-fila-top { display: flex; align-items: center; gap: 14px; }
+.ad-mini { width: 64px; height: 64px; flex-shrink: 0; border-radius: 14px; overflow: hidden; background: #2f3038; }
+.ad-mini img { width: 100%; height: 100%; object-fit: cover; }
+.ad-fila-info { flex: 1; min-width: 0; }
+.ad-fila-info b { display: block; color: #fff; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ad-fila-info small { display: block; color: #a9a9b4; font-size: 12px; margin-top: 3px; }
+.ad-estado { flex-shrink: 0; align-self: flex-start; font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; }
+.ad-estado.visible { background: rgba(52,211,153,.14); color: #34d399; }
+.ad-estado.pausado { background: rgba(255,255,255,.08); color: #c6c6cf; }
+.ad-estado.aviso { background: rgba(255,210,90,.14); color: #ffd25a; }
+.ad-fila-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.ad-fila-acc .ad-borrar { margin-left: auto; color: #fb7185; }
+.adp { background: #24252c; border: 1px solid rgba(255,255,255,.07); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 90px; }
+.adp-head { display: flex; gap: 12px; align-items: flex-start; }
+.adp-num { width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; background: #2563eb; color: #fff; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+.adp-head h3 { font-size: 16px; font-weight: 800; color: #fff; }
+.adp-head p { font-size: 12.5px; color: #a9a9b4; margin-top: 2px; }
+.ad-campo { display: flex; flex-direction: column; gap: 6px; }
+.ad-campo.hidden, #adCampoEstilo.hidden { display: none; }
+.ad-campo label { font-size: 13px; font-weight: 700; color: #e6e6ec; }
+.ad-campo label span, .ad-campo small { font-weight: 500; color: #a9a9b4; font-size: 12px; }
+.ad-subir { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 110px; padding: 14px; border: 2px dashed rgba(255,255,255,.22); border-radius: 16px; cursor: pointer; text-align: center; }
+.ad-subir:hover, .ad-subir:focus-within { border-color: #3b82f6; background: rgba(37,99,235,.08); }
+.ad-subir img { max-width: 100%; max-height: 160px; border-radius: 12px; }
+.ad-subir img.hidden { display: none; }
+.ad-campo .ad-subir span { display: inline-flex; align-items: center; min-height: 42px; padding: 0 20px; border-radius: 12px; background: #2563eb; color: #fff; font-size: 14px; font-weight: 800; }
+.ad-link > summary { cursor: pointer; font-size: 12.5px; font-weight: 700; color: #93c5fd; padding: 6px 0; }
+.ad-link > input { margin-top: 4px; }
+.ad-lugares { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ad-lugar { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 14px 10px; border-radius: 16px; border: 2px solid rgba(255,255,255,.1); cursor: pointer; }
+.ad-lugar:has(input:checked) { border-color: #3b82f6; background: rgba(37,99,235,.14); }
+.ad-lugar b { font-size: 13px; color: #fff; line-height: 1.25; }
+.ad-lugar small { font-size: 11.5px; color: #a9a9b4; line-height: 1.35; }
+.ad-lugar input { width: 20px; height: 20px; margin-top: auto; accent-color: #2563eb; }
+.ad-cel { position: relative; width: 44px; height: 72px; flex-shrink: 0; border-radius: 9px; border: 2px solid #6f6f7a; }
+.ad-cel i { position: absolute; left: 4px; right: 4px; border-radius: 3px; background: #3b82f6; }
+.ad-cel-arriba i { top: 12px; height: 14px; }
+.ad-cel-abajo i { bottom: 5px; height: 28px; }
+.ad-cel-centro { background: rgba(0,0,0,.45); }
+.ad-cel-centro i { top: 17px; bottom: 17px; }
+.ad-boton { border: 1px solid rgba(255,255,255,.1); border-radius: 16px; }
+.ad-boton > summary { cursor: pointer; padding: 14px; font-size: 13px; font-weight: 700; color: #93c5fd; }
+.ad-boton > div { padding: 0 14px 14px; }
+.ad-barra { position: sticky; bottom: 12px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; max-width: 768px; margin: 0 auto; padding: 12px 14px; border-radius: 18px; background: #1f2130; border: 1px solid #3b82f6; box-shadow: 0 14px 34px rgba(0,0,0,.5); font-size: 13px; font-weight: 600; color: #e6e6ec; }
+.ad-barra.hidden { display: none; }
+@media (max-width: 767px) {
+    .ad-lugares { grid-template-columns: 1fr; }
+    .ad-lugar { display: grid; grid-template-columns: auto 1fr auto; text-align: left; column-gap: 12px; row-gap: 2px; align-items: center; }
+    .ad-lugar .ad-cel { grid-row: span 2; }
+    .ad-lugar input { grid-column: 3; grid-row: 1 / span 2; margin: 0; }
+    .ad-lugar b { align-self: end; }
+    .ad-lugar small { grid-column: 2; align-self: start; }
+    .ad-barra { bottom: calc(84px + env(safe-area-inset-bottom)); }
+    .ad-barra .ad-principal { width: 100%; }
+}
+        @media (prefers-reduced-motion: reduce) { .mqb-prev .ad-banner-tag-dot { animation: none; } }
+        /* ══════════ ACCIONES (Cargar / Canjear) ══════════ */
+        .mqb-action {
+            display: flex; align-items: center; gap: 16px; width: 100%; min-height: 96px;
+            background: #111115; border: 0; border-radius: 26px; padding: 18px 18px 18px 18px;
+            text-align: left; color: #fff; font-family: 'Poppins', sans-serif; cursor: pointer;
+            transition: background .2s, transform .15s;
+        }
+        .mqb-action:hover { background: #18181e; }
+        .mqb-action:active { transform: scale(.98); }
+        .mqb-action:focus-visible { outline: 2px solid #ffd25a; outline-offset: 3px; }
+        .mqb-action.is-static { cursor: default; }
+        .mqb-action.is-static:hover { background: #111115; }
+        .mqb-action.is-static:active { transform: none; }
+        .mqb-action-ico { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .mqb-ico-ok   { background: rgba(52,211,153,.14);  color: #34d399; }
+        .mqb-ico-bad  { background: rgba(251,113,133,.14); color: #fb7185; }
+        .mqb-ico-warn { background: rgba(255,210,90,.14);  color: #ffd25a; }
+        .mqb-action-title { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; }
+        .mqb-action-sub { margin: 3px 0 0; font-size: 12.5px; color: #8b8b96; line-height: 1.4; }
+        .mqb-action-chev { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; background: #1b1b21; color: #c9c9d2; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+        /* ══════════ HISTORIAL ══════════ */
+        .mqb-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 4px 12px; font-family: 'Poppins', sans-serif; }
+        .mqb-title { margin: 0; font-size: 16px; font-weight: 600; color: #fff; }
+        .mqb-pill-warn {
+            display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; border: 0;
+            background: rgba(255,210,90,.12); color: #ffd25a; font-family: 'Poppins', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: background .2s;
+        }
+        .mqb-pill-warn:hover { background: rgba(255,210,90,.2); }
+        .mqb-list { background: #111115; border-radius: 26px; overflow: hidden; font-family: 'Poppins', sans-serif; }
+        .mqb-mov { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+        .mqb-mov + .mqb-mov { border-top: 1px solid rgba(255,255,255,.05); }
+        .mqb-mov.is-last { background: rgba(255,210,90,.04); }
+        .mqb-mov-ico { width: 42px; height: 42px; border-radius: 50%; background: #1b1b21; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .mqb-mov-ico.up { color: #34d399; } .mqb-mov-ico.down { color: #fb7185; }
+        .mqb-mov-main { flex: 1; min-width: 0; }
+        .mqb-mov-title { margin: 0; font-size: 14px; font-weight: 500; color: #fff; display: flex; align-items: center; gap: 8px; min-width: 0; }
+        .mqb-mov-title > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .mqb-mov-meta { margin: 2px 0 0; font-size: 11.5px; color: #8b8b96; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .mqb-mov-id { font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: .06em; color: #a3a3b0; background: #1b1b21; padding: 1px 7px; border-radius: 6px; }
+        .mqb-badge-last { flex-shrink: 0; font-size: 10px; font-weight: 600; color: #ffd25a; background: rgba(255,210,90,.12); padding: 2px 8px; border-radius: 999px; }
+        .mqb-mov-pts { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+        .mqb-mov-pts.up { color: #34d399; } .mqb-mov-pts.down { color: #fb7185; }
+        .mqb-empty { padding: 32px 16px; text-align: center; color: #8b8b96; font-size: 13px; font-family: 'Poppins', sans-serif; }
+
+        /* ══════════ MODAL PIN DE ACTIVACIÓN (estilo pin.html) ══════════ */
+        .mqb-modal {
+            width: 100%; max-width: 380px; max-height: calc(100dvh - 32px); overflow-y: auto;
+            background: #111115; border-radius: 30px; padding: 26px 22px 22px; color: #fff;
+            font-family: 'Poppins', sans-serif; text-align: center;
+            box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: mqbPop .35s cubic-bezier(.22,1,.36,1) both;
+        }
+        @keyframes mqbPop { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+        .mqb-status { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; color: #34d399; }
+        .mqb-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 10px rgba(52,211,153,.8); }
+        .mqb-modal-title { margin: 6px 0 0; font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; }
+        .mqb-modal-sub { margin: 6px auto 0; max-width: 290px; font-size: 13px; color: #8b8b96; line-height: 1.5; }
+        .mqb-modal-sub b { color: #fff; font-weight: 600; }
+        .mqb-qr { margin: 20px auto 0; width: fit-content; background: #fff; border-radius: 24px; padding: 14px; }
+        .mqb-qr img, .mqb-qr canvas { display: block; }
+        .mqb-modal-label { margin: 20px 0 8px; font-size: 12px; color: #8b8b96; }
+        .mqb-pin-digits { display: flex; justify-content: center; gap: 8px; }
+        .mqb-pin-digit {
+            width: 54px; height: 64px; display: flex; align-items: center; justify-content: center;
+            background: linear-gradient(150deg, #3d78ff 0%, #2250e6 50%, #1b34b0 100%); border-radius: 16px;
+            font-size: 30px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums;
+        }
+        .mqb-cta {
+            margin-top: 22px; width: 100%; height: 54px; border: 0; border-radius: 999px; background: #fff; color: #0a0a0a;
+            font-family: 'Poppins', sans-serif; font-size: 15px; font-weight: 600; cursor: pointer; transition: background .2s, transform .15s;
+        }
+        .mqb-cta:hover { background: #ececf1; }
+        .mqb-cta:active { transform: scale(.98); }
+        @media (prefers-reduced-motion: reduce) { .mqb-modal { animation: none; } }
+    </style>
+
+    <style id="mqb-claridad">
+        /* ══════════ OSCURO MÁS LIVIANO ══════════
+           Fondo carbón en vez de negro, superficies que se separan del fondo
+           y textos grises más claros para leer bien con mucha luz.
+           Para volver al oscuro anterior alcanza con borrar este bloque. */
+        :root {
+            --a-bg: #1a1b20;
+            --a-surface: #24252c;
+            --a-surface-2: #2f3038;
+            --a-surface-3: #3a3b45;
+            --a-line: rgba(255,255,255,.10);
+        }
+        html, body { background-color: var(--a-bg) !important; }
+        #global-loader { background: var(--a-bg) !important; }
+
+        /* Barra superior */
+        .bg-slate-950\/80 { background-color: rgba(26,27,32,.94) !important; }
+        nav.sticky { border-color: var(--a-line) !important; }
+
+        /* Paneles y modales (incluye los que tienen fondo negro en línea) */
+        .glass { background: var(--a-surface) !important; border-color: rgba(255,255,255,.07) !important; }
+        [style*="background:#09090f"] { background: var(--a-surface) !important; }
+
+        /* Inputs, selects y cajas internas */
+        [class*="bg-slate-900"] { background-color: var(--a-surface-2) !important; }
+        .bg-slate-800 { background-color: var(--a-surface-3) !important; }
+        .bg-slate-700, [class*="bg-slate-700/"] { background-color: #464753 !important; }
+        .border-slate-800 { border-color: rgba(255,255,255,.10) !important; }
+        .border-slate-700 { border-color: rgba(255,255,255,.16) !important; }
+        [class*="border-white/5"] { border-color: rgba(255,255,255,.08) !important; }
+        .border-white\/10 { border-color: rgba(255,255,255,.12) !important; }
+        select option { background: var(--a-surface-2); }
+
+        /* Textos grises: dos tonos más claros */
+        .text-slate-300 { color: #e6e6ec !important; }
+        .text-slate-400 { color: #c6c6cf !important; }
+        .text-slate-500 { color: #a9a9b4 !important; }
+        .text-slate-600 { color: #91919c !important; }
+        .text-slate-700, .text-slate-800 { color: #7a7a85 !important; }
+        .placeholder\:text-slate-700::placeholder, .placeholder\:text-slate-800::placeholder { color: #6f6f7a !important; }
+        input::placeholder, textarea::placeholder { color: #6f6f7a; }
+
+        /* Componentes nuevos (tarjeta, acciones, historial, modal PIN) */
+        .mqb-row, .mqb-action, .mqb-action.is-static:hover, .mqb-list, .mqb-modal { background: var(--a-surface) !important; }
+        .mqb-action:hover { background: #2a2b33 !important; }
+        .mqb-row-ico, .mqb-row-btn, .mqb-action-chev, .mqb-mov-ico, .mqb-mov-id { background: var(--a-surface-2) !important; }
+        .mqb-row-btn:hover { background: var(--a-surface-3) !important; }
+        .mqb-mov + .mqb-mov { border-top-color: rgba(255,255,255,.07) !important; }
+        .mqb-row-label, .mqb-action-sub, .mqb-mov-meta, .mqb-empty, .mqb-modal-sub, .mqb-modal-label { color: #a9a9b4 !important; }
+        .mqb-modal { box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+        .mqb-seg { background: rgba(255,255,255,.08); }
+    </style>
+    <style id="mqb-mobile">
+    .nav-ico { display: none; }
+    @media (max-width: 767px) {
+        .nav-ico { display: block; }
+
+        /* ── Espacios ── */
+        body main { padding: 14px 12px calc(100px + env(safe-area-inset-bottom)) !important; }
+        #section-gestion { gap: 14px !important; }
+        #buscarPanel, #panelActivacion, #cargandoTarjeta, #formProducto, #generadorLote { padding: 18px !important; border-radius: 24px !important; }
+        #noCliente { display: none !important; }
+        /* 16px evita que el iPhone haga zoom al tocar un campo */
+        input:not(#buscarTarjeta):not([type="checkbox"]):not([type="color"]), select, textarea { font-size: 16px !important; }
+
+        /* ── Tarjeta abierta: datos y acciones sin tener que bajar ── */
+        #activaPanel:not(.hidden) { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+        #activaPanel > * { grid-column: 1 / -1; margin: 0 !important; }
+        #activaPanel > .act-chip { grid-column: 1; grid-row: 1; }
+        #activaPanel > .act-volver { grid-column: 2; grid-row: 1; width: auto; padding: 9px 14px !important; border-radius: 999px; font-size: 10px; }
+        #activaPanel .mqb-wallet-back { height: 46px; border-radius: 24px 24px 0 0; }
+        #activaPanel .mqb-wallet-card, #panelActivacion .mqb-wallet-card { margin-top: -34px; border-radius: 24px; padding: 14px 18px 16px; }
+        #activaPanel .mqb-wc-mid, #panelActivacion .mqb-wc-mid { margin-top: 12px; }
+        #activaPanel .mqb-wc-points, #panelActivacion .mqb-wc-points { font-size: 36px; }
+        #activaPanel .mqb-wc-name, #panelActivacion .mqb-wc-name { margin-top: 10px; }
+        #activaPanel .mqb-row { border-radius: 18px; padding: 8px 8px 8px 10px; }
+        #clienteAcciones > * { margin-top: 0 !important; }
+        #clienteAcciones > * + * { margin-top: 16px !important; }
+        #clienteAcciones > div:first-child { grid-template-columns: 1fr 1fr !important; gap: 10px !important; }
+        #clienteAcciones .mqb-action { width: 100%; height: 100%; flex-direction: column; justify-content: center; text-align: center; gap: 8px; padding: 14px 8px; min-height: 0 !important; }
+        #clienteAcciones .mqb-action-ico { width: 46px; height: 46px; }
+        #clienteAcciones .mqb-action-title { font-size: 14px; }
+        #clienteAcciones .mqb-action-sub, #clienteAcciones .mqb-action-chev { display: none; }
+        .mqb-mov-title > span:first-child { white-space: normal !important; }
+
+        /* ── Activación ── */
+        #panelActivacion .mqb-wallet-back { height: 44px; }
+        #panelActivacion .mb-8 { margin-bottom: 16px !important; }
+        #panelActivacion .mb-6 { margin-bottom: 10px !important; }
+
+        /* ── Filtros en una sola fila deslizable ── */
+        .mob-scroll { flex-wrap: nowrap !important; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
+        .mob-scroll::-webkit-scrollbar { display: none; }
+        .mob-scroll > * { flex-shrink: 0; white-space: nowrap; }
+        #generadorLote > div { align-items: stretch !important; }
+
+        /* ── Tablas convertidas en fichas ── */
+        #section-stock table, #section-stock tbody, #section-tyc table, #section-tyc tbody { display: block; width: 100%; }
+        #section-stock thead, #section-tyc thead { display: none; }
+        #tablaStock tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; padding: 14px 16px; }
+        #section-stock #tablaStock td, #section-tyc #tablaTyc td { display: block; padding: 0 !important; min-width: 0; }
+        #tablaStock td:nth-child(1) { grid-area: 1 / 1; align-self: center; }
+        #tablaStock td:nth-child(2) { grid-area: 1 / 2; text-align: right; }
+        #tablaStock td:nth-child(2) > span.block { margin-top: 4px; }
+        #tablaStock td:nth-child(3) { grid-area: 2 / 1; font-size: 15px; }
+        #tablaStock td:nth-child(5) { grid-area: 2 / 2; text-align: right; align-self: start; font-size: 18px; }
+        #tablaStock td:nth-child(5)::after { content: ' pts'; font-size: 11px; font-weight: 600; color: #8b8b96; }
+        #tablaStock td:nth-child(4) { grid-area: 3 / 1 / auto / -1; }
+        #tablaStock td:nth-child(6) { grid-area: 4 / 1 / auto / -1; }
+        #tablaStock td:nth-child(6) > div { margin-top: 8px; }
+        #tablaStock td:nth-child(6) > div > button { flex: 1; min-height: 40px; font-size: 12px; }
+        #tablaStock td:nth-child(6) > button { margin-top: 8px; min-height: 40px; }
+        #tablaStock td:nth-child(1) button { opacity: 1 !important; width: 34px; height: 34px; }
+        #tablaTyc tr { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; align-items: center; padding: 14px 16px; }
+        #tablaTyc td:nth-child(1) { grid-area: 1 / 1; }
+        #tablaTyc td:nth-child(3) { grid-area: 1 / 2; }
+        #tablaTyc td:nth-child(2) { grid-area: 2 / 1; }
+        #tablaTyc td:nth-child(4) { grid-area: 2 / 2; text-align: right; }
+
+        /* ── Productos de a dos ── */
+        #listaProductos { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+        #listaProductos .h-40 { height: 108px; }
+        #listaProductos .p-5 { padding: 10px; gap: 8px; }
+        #listaProductos .p-5 div { flex-wrap: wrap; }
+        #listaProductos button { min-height: 38px; padding-left: 4px; padding-right: 4px; }
+
+        /* ── Ventanas: que nunca se corten ── */
+        #modalEditarTarjeta, #modalPin, #modalConfirm, #modalPinActivacion { padding: 12px !important; }
+        #modalEditarTarjeta > div, #modalPin > div, #modalConfirm > div, #modalPinActivacion > div { max-height: calc(100dvh - 24px); overflow-y: auto; padding: 22px !important; }
+        #toast-container { bottom: calc(90px + env(safe-area-inset-bottom)) !important; width: calc(100% - 24px); }
+    }
+    </style>
+    <style id="mqb-header">
+    /* ══════════ HEADER: cápsula flotante de vidrio (estilo visionOS) ══════════ */
+    .mqb-nav { position: sticky; top: 0; z-index: 40; padding: 12px 20px 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Plus Jakarta Sans", sans-serif; }
+    .mqb-bar { position: relative; max-width: 1080px; margin: 0 auto; height: 56px; padding: 0 12px 0 16px; border-radius: 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    /* El vidrio va en ::before para que el menú del celular pueda quedar fijo abajo */
+    .mqb-bar::before, .mqb-glass::before {
+        content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgba(36,37,44,.76);
+        -webkit-backdrop-filter: saturate(190%) blur(24px); backdrop-filter: saturate(190%) blur(24px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 14px 34px -8px rgba(0,0,0,.65);
+    }
+    .mqb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mqb-brand img { width: 32px; height: 32px; border-radius: 10px; object-fit: contain; flex-shrink: 0; }
+    .mqb-name { font-size: 13px; font-weight: 600; color: #fff; white-space: nowrap; line-height: 1.3; }
+    .mqb-sub { display: flex; align-items: center; gap: 5px; font-size: 11px; color: #a1a1aa; line-height: 1.3; }
+    .mqb-sub > span:not(.mqb-dot):not(#nav-titulo) { margin-left: 0; padding: 0 6px; font-size: 8px; }
+    .mqb-dot { width: 6px; height: 6px; border-radius: 999px; background: #ffd25a; flex-shrink: 0; }
+    .mqb-tabs { display: flex; align-items: center; gap: 4px; }
+    .mqb-tab { padding: 6px 12px; border: 0 !important; border-radius: 999px; font-size: 12px; font-weight: 500; color: #a1a1aa !important; white-space: nowrap; transition: background .25s, color .25s, transform .15s; }
+    .mqb-tab:hover { color: #fff !important; }
+    .mqb-tab:active, .mqb-salir:active { transform: scale(.95); }
+    .mqb-tab.tab-active { background: rgba(255,255,255,.12); color: #fff !important; }
+    .mqb-tab .nav-ico { display: none; }
+    .mqb-salir { padding: 6px 14px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); color: #e4e4e7; font-size: 12px; flex-shrink: 0; transition: background .2s, transform .15s; }
+    .mqb-salir:hover { background: rgba(255,255,255,.16); }
+
+    @media (min-width: 768px) { .mqb-glass::before { display: none; } }
+
+    @media (max-width: 767px) {
+        .mqb-nav { padding: calc(8px + env(safe-area-inset-top)) 12px 0; }
+        /* Las pestañas pasan a una segunda cápsula flotante abajo, al alcance del pulgar */
+        .mqb-tabs { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); height: 64px; padding: 0 6px; border-radius: 24px; gap: 2px; z-index: 60; }
+        .mqb-tab { flex: 1 1 0; min-width: 0; height: 52px; padding: 0; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10px; }
+        .mqb-tab.hidden { display: none; }
+        .mqb-tab .nav-ico { display: block; width: 21px; height: 21px; }
+        .mqb-salir { padding: 8px 14px; }
+    }
+    </style>
+</head>
+<body class="selection:bg-blue-500/30 min-h-screen">
+
+    <div id="global-loader">
+        <img src="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public"
+             alt="Logo" class="w-28 opacity-80">
+        <div class="loader-ring"></div>
+        <p class="text-[10px] text-slate-600 uppercase tracking-[0.3em] font-bold">Verificando sesión</p>
+    </div>
+
+    <nav class="mqb-nav">
+        <div class="mqb-bar">
+            <div class="mqb-brand">
+                <img src="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public" alt="Logo">
+                <div class="min-w-0">
+                    <div class="mqb-name">Más que Burgers</div>
+                    <div class="mqb-sub"><span class="mqb-dot"></span><span id="nav-titulo">Gestión</span></div>
+                </div>
+            </div>
+            <div class="mqb-tabs mqb-glass">
+                <button onclick="switchTab('gestion')" id="btn-tab-gestion" class="mqb-tab tab-active"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Gestión</button>
+                <button onclick="switchTab('stock')" id="btn-tab-stock" class="mqb-tab text-slate-500"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Tarjetas</button>
+                <button onclick="switchTab('productos')" id="btn-tab-productos" class="mqb-tab text-slate-500"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0"/></svg>Productos</button>
+                <button onclick="switchTab('tyc')" id="btn-tab-tyc" class="mqb-tab text-slate-500"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 15l2 2 4-4"/></svg>TyC</button>
+                <button onclick="switchTab('ads')" id="btn-tab-ads" class="mqb-tab text-slate-500"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-5v12L3 14v-3zM11.6 16.8a3 3 0 11-5.8-1.6"/></svg>ADS</button>
+                <button onclick="switchTab('avisos')" id="btn-tab-avisos" class="mqb-tab text-slate-500"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0"/></svg>Avisos</button>
+            </div>
+            <button type="button" onclick="cerrarSesion()" class="mqb-salir">Salir</button>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-8">
+        
+        <div id="section-gestion" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div id="columnaIzquierda" class="lg:col-span-4 space-y-6">
+                <!-- Estado A: sin tarjeta activa — buscar -->
+                <div id="buscarPanel" class="glass p-8 rounded-[2rem] space-y-6 border-blue-500/20">
+                    <div>
+                        <h2 class="text-lg font-bold uppercase italic mb-2 text-blue-400">Buscar Tarjeta</h2>
+                        <p class="text-xs text-slate-500 font-medium">Ingresá el número de tarjeta</p>
+                    </div>
+                    <div class="space-y-4">
+                        <input id="buscarTarjeta" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="9" placeholder="0000 0000" onkeydown="if(event.key==='Enter') buscarCliente()" oninput="this.value=this.value.replace(/[^0-9]/g,'')" class="w-full p-4 rounded-xl bg-slate-900 border border-slate-800 text-center text-2xl font-bold tracking-[0.2em] outline-none focus:border-blue-600 transition-all text-white">
+                        <button id="btnBuscar" onclick="buscarCliente()" class="w-full bg-blue-700 hover:bg-blue-600 p-4 rounded-xl font-bold uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-blue-900/20 text-sm flex items-center justify-center gap-2">
+                            <span id="btnBuscarText">Validar Tarjeta</span>
+                            <div id="btnBuscarSpinner" class="btn-spinner hidden"></div>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Estado B: tarjeta activa — info + volver -->
+                <div id="activaPanel" class="hidden animate-in fade-in slide-in-from-top-4 duration-500 space-y-4">
+                    <!-- Chip "Estás viendo" -->
+                    <div class="act-chip flex items-center gap-2 px-1">
+                        <div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
+                        <p class="text-[10px] uppercase font-bold text-emerald-400/80 tracking-widest">Tarjeta activa</p>
+                    </div>
+                    <!-- Card cliente (mismo diseño que la tarjeta de la app) -->
+                    <div class="mqb-wallet">
+                        <div class="mqb-wallet-back"></div>
+                        <div class="mqb-wallet-card">
+                            <div class="mqb-wc-row">
+                                <img class="mqb-wc-logo" src="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public" alt="">
+                                <p class="mqb-wc-number">Más que Burgers</p>
+                            </div>
+                            <div class="mqb-wc-row mqb-wc-mid">
+                                <div class="min-w-0">
+                                    <p class="mqb-wc-label">Puntos disponibles</p>
+                                    <span id="adminPuntos" class="mqb-wc-points">0</span>
+                                </div>
+                                <div class="mqb-wc-pin">
+                                    <p class="mqb-wc-label">PIN</p>
+                                    <div class="flex items-center justify-end gap-2">
+                                        <span id="adminPin" class="mqb-pin-txt">••••</span>
+                                        <button id="btnVerPin" type="button" onclick="togglePin()" title="Ver/ocultar PIN" aria-label="Ver u ocultar PIN" class="mqb-pin-btn">
+                                            <svg id="iconOjoAbierto" class="hidden" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/></svg>
+                                            <svg id="iconOjoCerrado" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19M1 1l22 22" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                            <h2 id="adminNombre" class="mqb-wc-name">---</h2>
+                        </div>
+                    </div>
+
+                    <!-- Teléfono -->
+                    <div class="mqb-row">
+                        <span class="mqb-row-ico">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6.62 10.79a15.05 15.05 0 006.59 6.59l2.2-2.2a1 1 0 011.01-.24c1.12.37 2.33.57 3.58.57a1 1 0 011 1V20a1 1 0 01-1 1C10.61 21 3 13.39 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.25.2 2.45.57 3.58a1 1 0 01-.25 1.01l-2.2 2.2z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </span>
+                        <div class="flex-1 min-w-0">
+                            <p class="mqb-row-label">Teléfono</p>
+                            <p id="adminTelefono" class="mqb-row-value">—</p>
+                        </div>
+                        <button onclick="copiarTelefono()" id="btnCopiarTel" type="button" title="Copiar teléfono" aria-label="Copiar teléfono" class="mqb-row-btn group">
+                            <svg id="iconCopy" width="15" height="15" viewBox="0 0 24 24" fill="none" class="text-slate-400 group-hover:text-emerald-400 transition-colors"><rect x="9" y="9" width="13" height="13" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                            <svg id="iconCheck" class="hidden text-emerald-400" width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                    </div>
+                    <!-- Botón volver al inicio -->
+                    <button onclick="volverAlInicio()" class="act-volver w-full flex items-center justify-center gap-2 p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-white/20 text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest transition-all group">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="transition-transform group-hover:-translate-x-0.5"><path d="M19 12H5M12 5l-7 7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        Nueva búsqueda
+                    </button>
+                </div>
+            </div>
+
+            <div id="columnaDerecha" class="lg:col-span-8">
+
+                <div id="panelActivacion" class="hidden glass p-10 rounded-[3rem] border-blue-500/20 animate-in zoom-in duration-500">
+                    <p class="text-[10px] uppercase font-black tracking-widest text-blue-400/60 mb-6">Nueva Activación</p>
+                    
+                    <div class="flex justify-center mb-8">
+                        <div class="mqb-wallet max-w-[380px]">
+                            <div class="mqb-wallet-back"></div>
+                            <div class="mqb-wallet-card">
+                                <div class="mqb-wc-row">
+                                    <img class="mqb-wc-logo" src="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public" alt="">
+                                    <p id="previewNumero" class="mqb-wc-number">•••• ••••</p>
+                                </div>
+                                <div class="mqb-wc-row mqb-wc-mid">
+                                    <div>
+                                        <p class="mqb-wc-label">Puntos disponibles</p>
+                                        <span class="mqb-wc-points">100</span>
+                                    </div>
+                                    <div class="mqb-wc-pin">
+                                        <p class="mqb-wc-label">PIN</p>
+                                        <span class="mqb-pin-txt">••••</span>
+                                    </div>
+                                </div>
+                                <h2 id="previewNombre" class="mqb-wc-name">Nombre del cliente</h2>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="max-w-sm mx-auto space-y-4">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="space-y-1">
+                                <label class="text-[10px] uppercase font-bold text-slate-500 ml-2">Nombre</label>
+                                <input id="nuevoNombre" placeholder="Ej: Lionel" autocomplete="off" oninput="actualizarPreviewTarjeta()" class="w-full p-4 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white transition-all">
+                            </div>
+                            <div class="space-y-1">
+                                <label class="text-[10px] uppercase font-bold text-slate-500 ml-2">Apellido</label>
+                                <input id="nuevoApellido" placeholder="Ej: Messi" autocomplete="off" oninput="actualizarPreviewTarjeta()" class="w-full p-4 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white transition-all">
+                            </div>
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] uppercase font-bold text-slate-500 ml-2">Contacto</label>
+                            <input id="nuevoTel" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="Ej: 3735121212" oninput="this.value=this.value.replace(/[^0-9]/g,'')" class="w-full p-4 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white transition-all">
+                        </div>
+                        <button id="btnActivar" onclick="activarTarjeta()" class="w-full bg-blue-600 hover:bg-blue-500 p-4 rounded-xl font-bold uppercase tracking-widest transition-all mt-2 shadow-lg shadow-blue-900/30 flex items-center justify-center gap-2">
+                            <span id="btnActivarText">Activar Tarjeta</span>
+                            <div id="btnActivarSpinner" class="btn-spinner hidden"></div>
+                        </button>
+                        <button onclick="volverAlInicio()" class="w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/10 hover:border-white/20 text-slate-400 hover:text-white text-xs font-bold uppercase tracking-widest transition-all group">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="transition-transform group-hover:-translate-x-0.5"><path d="M19 12H5M12 5l-7 7 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            Cancelar
+                        </button>
+                    </div>
+                </div>
+
+                <div id="clienteAcciones" class="hidden space-y-8 animate-in fade-in duration-700">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+
+                        <!-- Botón Cargar -->
+                        <div id="contenedorCargarNormal">
+                            <button type="button" onclick="abrirModalProductos('carga')" class="mqb-action">
+                                <span class="mqb-action-ico mqb-ico-ok">
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                                </span>
+                                <span class="min-w-0">
+                                    <p class="mqb-action-title">Cargar compra</p>
+                                    <p class="mqb-action-sub">Elegí el producto que compró</p>
+                                </span>
+                                <span class="mqb-action-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                            </button>
+                        </div>
+
+                        <!-- Bloqueo carga diaria -->
+                        <div id="mensajeBloqueoCargar" class="hidden">
+                            <div class="mqb-action is-static" role="status">
+                                <span class="mqb-action-ico mqb-ico-warn">
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+                                </span>
+                                <span class="min-w-0">
+                                    <p class="mqb-action-title">Ya cargó hoy</p>
+                                    <p class="mqb-action-sub">Se permite 1 carga por día. Puede volver a sumar mañana.</p>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Botón Canje -->
+                        <button type="button" onclick="abrirModalProductos('canje')" class="mqb-action">
+                            <span class="mqb-action-ico mqb-ico-bad">
+                                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"/></svg>
+                            </span>
+                            <span class="min-w-0">
+                                <p class="mqb-action-title">Registrar canje</p>
+                                <p class="mqb-action-sub">Elegí el premio que se lleva</p>
+                            </span>
+                            <span class="mqb-action-chev"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+                        </button>
+
+                    </div>
+                    <section>
+                        <div class="mqb-head">
+                            <h3 class="mqb-title">Historial</h3>
+                            <button id="btnAnularGestion" type="button" onclick="anularDesdeGestion()" class="mqb-pill-warn">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 00-15-6.7L3 13"/></svg>
+                                Anular último
+                            </button>
+                        </div>
+                        <div id="historial" class="mqb-list"></div>
+                    </section>
+                </div>
+
+                <!-- Cargando: se ve mientras se abre una tarjeta -->
+                <div id="cargandoTarjeta" class="hidden glass p-8 rounded-[3rem] space-y-6 animate-in" role="status" aria-live="polite">
+                    <div class="flex items-center justify-center gap-3">
+                        <div class="btn-spinner"></div>
+                        <p class="text-[11px] font-black uppercase tracking-widest text-slate-400">Abriendo tarjeta…</p>
+                    </div>
+                    <div class="skeleton h-44 w-full max-w-[380px] mx-auto" style="border-radius:1.5rem"></div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="skeleton h-24"></div>
+                        <div class="skeleton h-24"></div>
+                    </div>
+                    <div class="skeleton h-12 w-full"></div>
+                    <div class="skeleton h-12 w-full"></div>
+                </div>
+
+                <div id="noCliente" class="h-[60vh] flex flex-col items-center justify-center glass rounded-[3rem] opacity-50">
+                    <div class="mb-4"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="1" y="5" width="22" height="14" rx="2" stroke="#64748b" stroke-width="1.5" fill="none"/><rect x="1" y="9" width="22" height="3" fill="#64748b"/><rect x="4" y="14" width="4" height="2" rx="0.5" fill="#64748b"/></svg></div>
+                    <p class="font-bold uppercase tracking-widest text-sm text-slate-500 text-center">Buscá una tarjeta para<br>comenzar</p>
+                </div>
+            </div>
+        </div>
+
+        <div id="section-stock" class="hidden space-y-6 animate-in fade-in duration-500">
+
+    <div class="flex justify-between items-center">
+        <h2 class="text-2xl font-black italic uppercase">Todas las tarjetas</h2>
+        <button onclick="mostrarGenerador()" class="bg-blue-600 px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-lg shadow-blue-900/20">
+            Generar números
+        </button>
+    </div>
+
+    <div id="generadorLote" class="hidden glass p-8 rounded-[2rem] border-blue-500/20 animate-in slide-in-from-top-4">
+        <div class="flex flex-col md:flex-row items-end gap-4">
+            <div class="flex-1 space-y-2">
+                <label class="text-[10px] uppercase font-bold text-slate-500 ml-2">Cantidad de números</label>
+                <input id="cantidadGenerar" type="number" placeholder="Ej: 50" class="w-full p-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white font-bold">
+            </div>
+            <div class="flex gap-2">
+                <button id="btnGenerar" onclick="procesarGeneracion()" class="bg-blue-600 px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-widest flex items-center gap-2">
+                        <span id="btnGenerarText">Crear Números</span>
+                        <div id="btnGenerarSpinner" class="btn-spinner hidden"></div>
+                    </button>
+                <button onclick="ocultarGenerador()" class="bg-slate-800 px-6 py-3 rounded-xl text-xs font-bold uppercase tracking-widest">Cancelar</button>
+            </div>
+        </div>
+       
+    </div>
+
+    <div class="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center">
+        <div class="flex-1 relative min-w-[220px]">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 flex items-center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <input id="stockBuscador" oninput="buscarStockDebounced()" placeholder="Buscar por nombre, número o teléfono..." 
+                class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all">
+        </div>
+        <div class="mob-scroll flex flex-wrap gap-2">
+            <button onclick="setFiltro('todos')" id="filtro-todos" class="filtro-btn filtro-active px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Todas</button>
+            <button onclick="setFiltro('libre')" id="filtro-libre" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Libres</button>
+            <button onclick="setFiltro('asignada')" id="filtro-asignada" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Asignadas</button>
+            <button onclick="setFiltro('inactivos')" id="filtro-inactivos" title="Clientes sin movimientos en los últimos 30 días" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Inactivos +30 días</button>
+        </div>
+        <div class="relative flex-shrink-0">
+            <label for="stockOrden" class="sr-only">Ordenar por</label>
+            <select id="stockOrden" onchange="setOrden(this.value)"
+                class="w-full md:w-auto appearance-none pl-4 pr-10 py-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm font-semibold transition-all cursor-pointer">
+                <option value="numero">Orden: número de tarjeta</option>
+                <option value="puntos-desc">Más puntos</option>
+                <option value="puntos-asc">Menos puntos</option>
+                <option value="nombre-asc">Nombre A → Z</option>
+                <option value="nombre-desc">Nombre Z → A</option>
+                <option value="actividad-desc">Actividad más reciente</option>
+                <option value="actividad-asc">Más tiempo sin venir</option>
+                <option value="alta-desc">Clientes más nuevos</option>
+                <option value="alta-asc">Clientes más antiguos</option>
+            </select>
+            <svg class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+    </div>
+
+    <p id="stockContador" class="text-[10px] text-slate-500 font-bold uppercase tracking-widest px-1"></p>
+
+    <div class="glass rounded-[2rem] overflow-hidden border border-white/5">
+        <table class="w-full">
+            <thead>
+                <tr class="border-b border-white/10 bg-white/[0.02]">
+                    <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Número</th>
+                    <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Estado</th>
+                    <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Cliente</th>
+                    <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Contacto</th>
+                    <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Puntos</th>
+                    <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="tablaStock"></tbody>
+        </table>
+        <div id="stockVacio" class="hidden p-12 text-center text-slate-500 italic text-sm">No se encontraron tarjetas.</div>
+        <div id="stockMasWrap" class="hidden p-4 text-center border-t border-white/5">
+            <button onclick="mostrarMasStock()" class="px-6 py-3 rounded-xl bg-white/5 hover:bg-blue-500/20 text-slate-300 hover:text-blue-400 text-[10px] font-black uppercase tracking-widest border border-white/5 transition-all"><span id="stockMasTexto">Mostrar más</span></button>
+        </div>
+    </div>
+
+    </div>
+
+    <div id="section-productos" class="hidden space-y-6 animate-in fade-in duration-500" style="display:none !important">
+
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h2 class="text-2xl font-black italic uppercase">Catálogo de Productos</h2>
+                <p class="text-xs text-slate-500 mt-1 font-medium">Definí los productos y sus puntos. El cliente los verá en su app.</p>
+            </div>
+            <button onclick="abrirFormProducto()" class="bg-blue-600 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-blue-500 transition-all shadow-lg shadow-blue-900/20 flex items-center gap-2">
+                <span class="text-base leading-none">+</span> Nuevo Producto
+            </button>
+        </div>
+
+        <div id="formProducto" class="hidden glass p-8 rounded-[2rem] border border-blue-500/20 animate-in slide-in-from-top-4 duration-300">
+            <div class="flex items-center justify-between mb-6">
+                <p id="tituloFormProd" class="text-sm font-black uppercase tracking-widest text-blue-400">Nuevo Producto</p>
+                <button onclick="cerrarFormProducto()" class="text-slate-500 hover:text-white text-xs font-bold bg-white/5 px-3 py-1.5 rounded-lg border border-white/5"class="flex items-center gap-1"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                <div class="space-y-4">
+                    <div class="space-y-4">
+                        <div class="space-y-1">
+                            <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Nombre del producto *</label>
+                            <input id="formProdNombre" placeholder="Ej: American doble"
+                                class="w-full p-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all">
+                        </div>
+                        <div class="space-y-1">
+                            <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Categoría</label>
+                            <input id="formProdCategoria" placeholder="Ej: Burgers, Papas, Kids"
+                                class="w-full p-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all">
+                        </div>
+
+                        <!-- ¿Dónde aparece? -->
+                        <div class="space-y-2">
+                            <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">¿Dónde aparece? *</label>
+                            <div class="grid grid-cols-2 gap-2" id="apareceBtns">
+                                <button type="button" onclick="setAparece('carga')" id="btn-aparece-carga"
+                                    class="aparece-btn flex flex-col items-center gap-1.5 p-3 rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:border-emerald-500/50 hover:text-emerald-400 transition-all text-[10px] font-bold uppercase tracking-wide">
+                                    <span class="text-xl">＋</span>
+                                    <span>Solo en Carga</span>
+                                </button>
+                                <button type="button" onclick="setAparece('canje')" id="btn-aparece-canje"
+                                    class="aparece-btn flex flex-col items-center gap-1.5 p-3 rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:border-rose-500/50 hover:text-rose-400 transition-all text-[10px] font-bold uppercase tracking-wide">
+                                    <span class="text-xl">⇄</span>
+                                    <span>Solo en Canje</span>
+                                </button>
+                                <button type="button" onclick="setAparece('ambos')" id="btn-aparece-ambos"
+                                    class="aparece-btn flex flex-col items-center gap-1.5 p-3 rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:border-blue-500/50 hover:text-blue-400 transition-all text-[10px] font-bold uppercase tracking-wide">
+                                    <span class="text-xl">✦</span>
+                                    <span>Aparece en Ambos</span>
+                                </button>
+                                <button type="button" onclick="setAparece('otro')" id="btn-aparece-otro"
+                                    class="aparece-btn flex flex-col items-center gap-1.5 p-3 rounded-xl border border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-400/50 hover:text-slate-300 transition-all text-[10px] font-bold uppercase tracking-wide">
+                                    <span class="text-xl">○</span>
+                                    <span>Otro / Oculto</span>
+                                </button>
+                            </div>
+                            <input type="hidden" id="formProdAparece" value="">
+                        </div>
+
+                        <!-- Puntos: se muestran según contexto -->
+                        <div id="bloquePuntosCargar" class="hidden space-y-1">
+                            <label class="text-[10px] uppercase font-bold text-emerald-500/70 ml-1">Puntos que suma al cargar *</label>
+                            <input id="formProdPuntosCargar" type="number" placeholder="Ej: 100"
+                                class="w-full p-3 rounded-xl bg-slate-900 border border-emerald-800/40 outline-none focus:border-emerald-500 text-white text-sm font-bold transition-all">
+                        </div>
+                        <div id="bloquePuntosCanje" class="hidden space-y-1">
+                            <label class="text-[10px] uppercase font-bold text-rose-500/70 ml-1">Puntos que cuesta el canje *</label>
+                            <input id="formProdPuntosCanje" type="number" placeholder="Ej: 1000"
+                                class="w-full p-3 rounded-xl bg-slate-900 border border-rose-800/40 outline-none focus:border-rose-500 text-white text-sm font-bold transition-all">
+                        </div>
+                    </div>
+                    <button id="btnGuardarProd" onclick="guardarProducto()"
+                        class="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-xl font-bold uppercase text-[10px] tracking-widest transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-900/20">
+                        <span id="btnGuardarProdText">Guardar Producto</span>
+                        <div id="btnGuardarProdSpinner" class="btn-spinner hidden"></div>
+                    </button>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="space-y-1">
+                        <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">URL de imagen</label>
+                        <input id="formProdImagen" type="url" placeholder="https://… (jpg, webp, png)"
+                            oninput="previewImagen()"
+                            class="w-full p-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all">
+                        <p class="text-[10px] text-slate-600 ml-1 italic">Pegá la URL directa de la foto del producto.</p>
+                    </div>
+                    <div id="imgPreviewBox" class="w-full aspect-video rounded-2xl border border-white/5 bg-slate-900 overflow-hidden flex items-center justify-center">
+                        <span id="imgPreviewPlaceholder" class="text-slate-700 text-xs font-bold uppercase tracking-widest">Vista previa</span>
+                        <img id="imgPreview" src="" alt="Preview" class="hidden w-full h-full object-cover"
+                            onerror="this.classList.add('hidden'); document.getElementById('imgPreviewPlaceholder').classList.remove('hidden')">
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Buscador + Filtros -->
+        <div class="flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+            <div class="relative flex-1">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 flex items-center">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </span>
+                <input id="prodBuscador" oninput="renderPanelProductos()" placeholder="Buscar por nombre o categoría..."
+                    class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all">
+            </div>
+            <div class="mob-scroll flex gap-2 flex-wrap">
+                <button onclick="setProdFiltro('todos')" id="pfiltro-todos" class="filtro-btn filtro-active px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Todos</button>
+                <button onclick="setProdFiltro('carga')" id="pfiltro-carga" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">＋ Solo Carga</button>
+                <button onclick="setProdFiltro('canje')" id="pfiltro-canje" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">⇄ Solo Canje</button>
+                <button onclick="setProdFiltro('ambos')" id="pfiltro-ambos" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">✦ Ambos</button>
+                <button onclick="setProdFiltro('otro')" id="pfiltro-otro" class="filtro-btn px-4 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">○ Ocultos</button>
+            </div>
+        </div>
+
+        <p id="prodContador" class="text-[10px] text-slate-500 font-bold uppercase tracking-widest px-1"></p>
+
+        <div id="listaProductos" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+        <div id="prodVacio" class="hidden col-span-full p-12 text-center text-slate-500 italic text-sm glass rounded-[2rem]">No se encontraron productos con ese filtro.</div>
+
+    </div>
+
+    <!-- ══ SECCIÓN TYC ══════════════════════════════════════════════ -->
+    <div id="section-tyc" class="hidden space-y-6 animate-in fade-in duration-500" style="display:none !important">
+
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h2 class="text-2xl font-black italic uppercase">Aceptaciones de TyC</h2>
+                <p class="text-xs text-slate-500 mt-1 font-medium">Clientes que aceptaron los Términos y Condiciones desde la app.</p>
+            </div>
+            <button onclick="recargarTyc()" id="btnRecargarTyc"
+                class="flex items-center gap-2 bg-white/5 hover:bg-white/10 border border-white/10 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all text-slate-400 hover:text-white">
+                <svg id="iconRecargarTyc" width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                Recargar
+            </button>
+        </div>
+
+        <!-- Contador -->
+        <p id="tycContador" class="text-[10px] text-slate-500 font-bold uppercase tracking-widest px-1"></p>
+
+        <!-- Buscador -->
+        <div class="relative max-w-sm">
+            <span class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 flex items-center">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="8" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </span>
+            <input id="tycBuscador" oninput="renderTyc()" placeholder="Buscar por nombre o tarjeta..."
+                class="w-full pl-10 pr-4 py-3 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all">
+        </div>
+
+        <!-- Tabla -->
+        <div class="glass rounded-[2rem] overflow-hidden border border-white/5">
+            <table class="w-full">
+                <thead>
+                    <tr class="border-b border-white/10 bg-white/[0.02]">
+                        <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Cliente</th>
+                        <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Nº Tarjeta</th>
+                        <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Estado</th>
+                        <th class="p-5 text-left text-[10px] font-black uppercase tracking-widest text-slate-500">Fecha</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaTyc"></tbody>
+            </table>
+
+            <!-- Skeleton loader -->
+            <div id="tycSkeleton" class="p-6 space-y-3">
+                <div class="skeleton h-10 w-full rounded-xl"></div>
+                <div class="skeleton h-10 w-full rounded-xl"></div>
+                <div class="skeleton h-10 w-full rounded-xl"></div>
+            </div>
+
+            <div id="tycVacio" class="hidden p-12 text-center text-slate-500 italic text-sm">No se encontraron registros.</div>
+        </div>
+    </div>
+
+
+    <!-- ══ SECCIÓN ADS ══════════════════════════════════════════════ -->
+    <div id="section-ads" class="hidden space-y-5 animate-in fade-in duration-500" style="display:none !important">
+
+        <!-- ═════ Pantalla 1: mis anuncios ═════ -->
+        <div id="adVistaLista" class="space-y-5 max-w-3xl mx-auto">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                    <h2 class="text-2xl font-black italic uppercase">Publicidad</h2>
+                    <p class="text-sm text-slate-400 mt-1">Tus anuncios en la app de los clientes. <span id="adListaContador" class="text-slate-500"></span></p>
+                </div>
+                <button type="button" onclick="adNuevo()" class="ad-principal">+ Crear anuncio</button>
+            </div>
+            <div id="adLista" class="space-y-3"></div>
+            <p id="adListaVacia" class="hidden glass rounded-2xl text-sm text-slate-400 text-center p-8">Todavía no tenés anuncios. Tocá “+ Crear anuncio” para hacer el primero.</p>
+        </div>
+
+        <!-- ═════ Pantalla 2: crear / editar ═════ -->
+        <div id="adEditor" class="hidden">
+            <button type="button" onclick="adVista('lista')" class="ad-btn-simple mb-4">← Volver a mis anuncios</button>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                <div class="lg:col-span-7 space-y-4 min-w-0">
+                <section id="adPaso-ubicacion" class="adp">
+                    <header class="adp-head"><span class="adp-num">1</span><div><h3>¿Dónde querés que aparezca?</h3><p>Podés elegir uno o varios.</p></div></header>
+                    <div class="ad-lugares">
+                        <label class="ad-lugar">
+                            <span class="ad-cel ad-cel-arriba" aria-hidden="true"><i></i></span>
+                            <b>Arriba en el Inicio</b><small>Tarjeta chica en “Novedades para vos”</small>
+                            <input id="adEnNovedades" type="checkbox" onchange="adElegirLugar(this,'nov')">
+                        </label>
+                        <label class="ad-lugar">
+                            <span class="ad-cel ad-cel-abajo" aria-hidden="true"><i></i></span>
+                            <b>Al final del Inicio</b><small>Imagen grande en “Sugerencias”</small>
+                            <input id="adEnSugerencias" type="checkbox" onchange="adElegirLugar(this,'feed')">
+                        </label>
+                        <label class="ad-lugar">
+                            <span class="ad-cel ad-cel-centro" aria-hidden="true"><i></i></span>
+                            <b>Ventana al entrar</b><small>Aparece apenas abren la app</small>
+                            <input id="adModalActivo" type="checkbox" onchange="adCambioModal()">
+                        </label>
+                    </div>
+                </section>
+                <section id="adPaso-contenido" class="adp">
+                    <header class="adp-head"><span class="adp-num">2</span><div><h3>Imagen y texto</h3><p>Solo te pedimos lo que hace falta según el lugar elegido.</p></div></header>
+                    <div class="ad-campo">
+                        <label>Imagen</label>
+                        <label class="ad-subir" ondragover="event.preventDefault()" ondrop="event.preventDefault(); adSubirImagen(event.dataTransfer.files[0])">
+                            <img id="adSubirMini" alt="" class="hidden">
+                            <span id="adSubirTxt">Subir imagen</span>
+                            <input type="file" accept="image/*" class="sr-only" onchange="adSubirImagen(this.files[0]); this.value=''">
+                        </label>
+                        <small id="adSubirEstado" role="status" aria-live="polite">Lo mejor es una imagen cuadrada (1080 × 1080).</small>
+                        <details class="ad-link">
+                            <summary>O pegar un link (opcional)</summary>
+                            <input id="adImagen" type="url" placeholder="https://…" aria-label="Link de la imagen" oninput="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700">
+                        </details>
+                    </div>
+                    <div id="adCampoFeed" class="ad-campo">
+                        <label for="adFeedTexto">En “Sugerencias”, ¿escribimos texto arriba de la imagen?</label>
+                        <select id="adFeedTexto" onchange="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700">
+                            <option value="ninguno">No, mi imagen ya tiene el texto</option>
+                            <option value="claro">Sí, con letras blancas (foto oscura)</option>
+                            <option value="oscuro">Sí, con letras negras (foto clara)</option>
+                        </select>
+                    </div>
+                    <div class="ad-campo">
+                        <label for="adTitulo">Título <span id="adTituloOpc">(opcional)</span></label>
+                        <input id="adTitulo" type="text" maxlength="60" placeholder="Ej: Sorteo en Instagram" oninput="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700 font-bold">
+                    </div>
+                    <div id="adCampoSub" class="ad-campo">
+                        <label for="adSubtitulo">Descripción corta <span>(opcional)</span></label>
+                        <textarea id="adSubtitulo" maxlength="100" rows="2" placeholder="Ej: Participá y ganá un combo doble" oninput="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700 resize-none"></textarea>
+                    </div>
+                    <div id="adCampoModalTexto" class="ad-campo">
+                        <label for="adDescripcion">Texto largo para la ventana <span>(opcional)</span></label>
+                        <textarea id="adDescripcion" maxlength="400" rows="4" placeholder="Ej: Seguinos y etiquetá a 2 amigos. Sorteamos el viernes." oninput="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700 resize-none"></textarea>
+                        <small>Si lo dejás vacío, se usa la descripción corta.</small>
+                    </div>
+                    <div id="adCampoEstilo" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="ad-campo">
+                            <label for="adTag">Etiqueta <span>(palabra destacada)</span></label>
+                            <input id="adTag" type="text" maxlength="24" placeholder="Promo activa" oninput="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700">
+                        </div>
+                        <div class="ad-campo">
+                            <label for="adColor">Color de la etiqueta y los botones</label>
+                            <div class="flex items-center gap-3 flex-wrap">
+                                <input id="adColor" type="color" value="#2563eb" oninput="actualizarPreviewAd()" class="w-14 h-11 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer p-1">
+                                <div class="flex flex-wrap gap-2" id="adColorPresets"></div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <section id="adPaso-botones" class="adp">
+                    <header class="adp-head"><span class="adp-num">3</span><div><h3>Botón <span class="text-slate-500">(opcional)</span></h3><p>Para que al tocar el anuncio pase algo. En “Sugerencias” se usa el primero.</p></div></header>
+                    <div id="adBotonesForm" class="space-y-2"></div>
+                </section>
+                <section id="adPaso-cuando" class="adp">
+                    <header class="adp-head"><span class="adp-num">4</span><div><h3>¿Cuándo se muestra?</h3><p>Pausalo o ponele fecha de fin.</p></div></header>
+                    <label class="adsw-row">
+                        <span class="adsw-txt"><b>Mostrar a los clientes</b><small>Apagalo para pausar el anuncio sin borrarlo</small></span>
+                        <span class="flex items-center gap-2">
+                            <span id="adToggleLabel"></span>
+                            <button type="button" id="adToggleBtn" onclick="toggleAdActivo()" aria-label="Mostrar a los clientes" class="relative w-11 h-6 rounded-full bg-slate-800 border border-white/10 flex-shrink-0">
+                                <span id="adToggleThumb" class="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-slate-600 transition-all duration-300"></span>
+                            </button>
+                        </span>
+                    </label>
+                    <div class="ad-campo">
+                        <label for="adVence">¿Hasta qué día? <span>(opcional)</span></label>
+                        <div class="flex items-center gap-2">
+                            <input id="adVence" type="date" oninput="actualizarPreviewAd()" style="color-scheme:dark" class="flex-1 min-w-0 w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700">
+                            <button type="button" onclick="adQuitarVence()" class="ad-btn-simple">Quitar fecha</button>
+                        </div>
+                        <small>Ese día todavía se ve y después se oculta solo. Sin fecha, queda hasta que lo pauses.</small>
+                    </div>
+                    <div id="adModalOpts" class="hidden space-y-3">
+                        <div class="ad-campo">
+                            <label for="adModalFrecuencia">La ventana, ¿cada cuánto aparece?</label>
+                            <select id="adModalFrecuencia" onchange="actualizarPreviewAd()" class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 outline-none focus:border-blue-500 text-white text-sm transition-all placeholder:text-slate-700">
+                                <option value="una_vez">Una sola vez a cada cliente</option>
+                                <option value="diaria">Una vez por día</option>
+                                <option value="siempre">Cada vez que abren la app</option>
+                            </select>
+                        </div>
+                        <button type="button" onclick="adReiniciarModal()" class="ad-btn-simple">Volver a mostrarla a quienes ya la cerraron</button>
+                    </div>
+                </section>
+                </div>
+
+                <div class="lg:col-span-5 lg:sticky lg:top-24 min-w-0">
+                <div id="adPreviewCard" class="glass p-4 rounded-[1.75rem] border border-white/10 space-y-3">
+                    <p class="text-sm font-bold text-white">Así lo va a ver el cliente</p>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="mqb-seg" role="group" aria-label="Qué lugar ver">
+                            <button type="button" class="on" data-prev-vista="nov" onclick="adPrevVista('nov')">Arriba</button>
+                            <button type="button" data-prev-vista="feed" onclick="adPrevVista('feed')">Al final</button>
+                            <button type="button" data-prev-vista="modal" onclick="adPrevVista('modal')">Ventana</button>
+                        </div>
+                        <div class="mqb-seg" role="group" aria-label="Tema de la vista previa">
+                            <button type="button" class="on" data-prev-tema="dark" onclick="adPreviewTema('dark')">Oscuro</button>
+                            <button type="button" data-prev-tema="light" onclick="adPreviewTema('light')">Claro</button>
+                        </div>
+                    </div>
+                    <p id="adPrevNada" class="hidden text-sm text-slate-500 text-center py-10">Elegí dónde mostrarlo (paso 1) para ver cómo queda.</p>
+                    <!-- Novedades (mismo HTML/CSS que index.html) -->
+                    <div id="adPrevWrapNov" class="space-y-2">
+                        <div id="adPreviewApp" class="mqb-prev" data-theme="dark">
+                            <div class="m-section-head">
+                                <h3 class="m-title">Novedades para vos</h3>
+                            </div>
+                            <div id="adPreviewWrap" class="ad-banner">
+                                <div id="adPreviewImgWrap" class="ad-banner-img-wrap">
+                                    <img id="adPreviewImg" src="" alt="" class="hidden">
+                                    <svg id="adPreviewImgPlaceholder" width="28" height="28" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </div>
+                                <div class="ad-banner-content">
+                                    <div id="adPreviewChip" class="ad-banner-tag">
+                                        <span id="adPreviewDot" class="ad-banner-tag-dot"></span>
+                                        <span id="adPreviewTag" class="ad-banner-tag-text">Promo activa</span>
+                                    </div>
+                                    <p id="adPreviewTitulo" class="ad-banner-title">Tu título aparecerá acá</p>
+                                    <p id="adPreviewSub" class="ad-banner-sub"></p>
+                                </div>
+                                <div id="adPreviewBtns" class="ad-banner-btns"></div>
+                            </div>
+                        </div>
+                        <p id="adPrevNovEstado" class="text-[10px] text-slate-600 font-semibold text-center">Así se ve en Novedades (Inicio)</p>
+                    </div>
+
+                    <!-- Sugerencias -->
+                    <div id="adPrevWrapFeed" class="hidden space-y-2">
+                        <div id="adPreviewApp3" class="mqb-prev" data-theme="dark">
+                            <div id="adFeedPrev" class="feed-in feed-claro">
+                                <img id="adFeedPrevImg" src="" alt="" class="hidden">
+                                <div id="adFeedPrevTxt" class="feed-txt">
+                                    <h4 id="adFeedPrevTitulo"></h4>
+                                    <p id="adFeedPrevSub"></p>
+                                    <span id="adFeedPrevLink"></span>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="adPrevFeedEstado" class="text-[10px] text-slate-600 font-semibold text-center"></p>
+                    </div>
+
+                    <!-- Modal -->
+                    <div id="adPrevWrapModal" class="hidden space-y-2">
+                        <div id="adPreviewApp2" class="mqb-prev" data-theme="dark">
+                            <div class="adm-card" id="adModalPrevCard">
+                                <div class="adm-media">
+                                    <img id="adModalPrevImg" src="" alt="" class="hidden">
+                                    <svg id="adModalPrevPh" width="34" height="34" viewBox="0 0 24 24" fill="none" style="color:var(--muted)"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="8.5" cy="8.5" r="1.5" fill="currentColor"/><path d="M21 15l-5-5L5 21" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                    <span class="adm-x" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></span>
+                                </div>
+                                <div class="adm-body">
+                                    <div class="adm-top"><span class="adm-chip"><i></i><span id="adModalPrevTag">Novedad</span></span></div>
+                                    <h3 class="adm-title" id="adModalPrevTitulo">Tu título aparecerá acá</h3>
+                                    <p class="adm-text" id="adModalPrevTexto"></p>
+                                    <div class="adm-btns" id="adModalPrevBtns"></div>
+                                    <div class="adm-close">Cerrar</div>
+                                </div>
+                            </div>
+                        </div>
+                        <p id="adPrevModalEstado" class="text-[10px] text-slate-600 font-semibold text-center">Modal al ingresar</p>
+                    </div>
+                </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Barra para guardar: aparece solo cuando hay cambios -->
+        <div id="adSinGuardar" class="hidden ad-barra">
+            <span>Hay cambios sin guardar. Los clientes todavía no los ven.</span>
+            <button type="button" onclick="guardarAd()" id="btnGuardarAd" class="ad-principal">
+                <span id="btnGuardarAdText">Guardar</span>
+                <span id="btnGuardarAdSpinner" class="btn-spinner hidden"></span>
+            </button>
+        </div>
+    </div><!-- /section-ads -->
+    </main>
+
+    <!-- ══ MODAL SELECTOR DE PRODUCTOS ══════════════════════════════ -->
+    <div id="modalProductos" class="hidden fixed inset-0 z-[99990] flex items-end sm:items-center justify-center p-0 sm:p-6"
+         style="background:rgba(0,0,0,0.85);backdrop-filter:blur(10px);">
+
+        <div class="w-full sm:max-w-lg rounded-t-[2.5rem] sm:rounded-[2.5rem] flex flex-col"
+             style="background:#09090f;border:1px solid rgba(255,255,255,0.07);max-height:92vh;">
+
+            <!-- Header modal -->
+            <div id="modalProdHeader" class="flex items-center justify-between px-7 pt-7 pb-4 flex-shrink-0">
+                <div class="flex items-center gap-3">
+                    <div id="modalProdIcono" class="w-10 h-10 rounded-xl flex items-center justify-center"></div>
+                    <div>
+                        <p id="modalProdTitulo" class="text-base font-black uppercase italic tracking-tight text-white"></p>
+                        <p id="modalProdSubtitulo" class="text-[10px] text-slate-500 font-semibold uppercase tracking-widest"></p>
+                    </div>
+                </div>
+                <button onclick="cerrarModalProductos()"
+                    class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/8 flex items-center justify-center text-slate-400 hover:text-white transition-all">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <!-- Buscador -->
+            <div class="px-7 pb-4 flex-shrink-0">
+                <div class="relative">
+                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                        <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/>
+                        <path d="M20 20l-3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <input id="modalProdBuscador" type="text" placeholder="Buscá el producto…"
+                        oninput="filtrarModalProductos()"
+                        class="w-full pl-11 pr-4 py-3 rounded-2xl text-sm font-semibold text-white placeholder:text-slate-600 outline-none transition-all"
+                        style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);">
+                </div>
+            </div>
+
+            <!-- Grid de productos -->
+            <div id="modalProdGrid" class="overflow-y-auto px-7 pb-7 flex-1" style="scrollbar-width:thin;scrollbar-color:#1e293b transparent;">
+                <!-- se llena con JS -->
+            </div>
+
+            <!-- Footer vacío (por si no hay resultados) -->
+            <div id="modalProdVacio" class="hidden px-7 pb-10 text-center text-slate-600 text-sm italic font-semibold">
+                No se encontraron productos.
+            </div>
+        </div>
+    </div>
+
+    <!-- ══ MODAL CONFIRMACIÓN DE OPERACIÓN ═══════════════════════════ -->
+    <div id="modalConfirmOp" class="hidden fixed inset-0 z-[99991] flex items-end sm:items-center justify-center p-0 sm:p-6"
+         style="background:rgba(0,0,0,0.9);backdrop-filter:blur(12px);">
+
+        <div class="w-full sm:max-w-sm rounded-t-[2.5rem] sm:rounded-[2.5rem] p-8 space-y-6 flex-shrink-0"
+             style="background:#09090f;border:1px solid rgba(255,255,255,0.07);">
+
+            <!-- Imagen producto seleccionado -->
+            <div id="confirmOpImgWrap" class="hidden w-full h-40 rounded-2xl overflow-hidden bg-slate-900 border border-white/5">
+                <img id="confirmOpImg" src="" alt="" class="w-full h-full object-cover">
+            </div>
+
+            <div class="text-center space-y-1">
+                <p id="confirmOpEtiqueta" class="text-[10px] uppercase font-black tracking-widest"></p>
+                <p id="confirmOpNombre" class="text-2xl font-black italic uppercase tracking-tight text-white leading-tight"></p>
+                <p id="confirmOpCategoria" class="text-[10px] text-slate-500 uppercase font-bold tracking-widest"></p>
+            </div>
+
+            <!-- Puntos destacados -->
+            <div id="confirmOpPuntosBox" class="rounded-2xl px-6 py-5 text-center">
+                <p id="confirmOpPuntosLabel" class="text-[10px] uppercase font-black tracking-widest mb-1"></p>
+                <p id="confirmOpPuntosVal" class="text-5xl font-black tracking-tight"></p>
+                <p id="confirmOpAviso" class="text-[10px] font-bold mt-2 hidden"></p>
+            </div>
+
+            <!-- Botones -->
+            <div class="flex gap-3">
+                <button onclick="volverAModalProductos()"
+                    class="flex-1 py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest text-slate-400 transition-all border border-white/8 hover:bg-white/5">
+                    ← Volver
+                </button>
+                <button id="confirmOpBtn" onclick="confirmarOperacion()"
+                    class="flex-2 flex-grow py-3.5 rounded-2xl font-bold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-2">
+                    <span id="confirmOpBtnText"></span>
+                    <div id="confirmOpSpinner" class="btn-spinner hidden"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalEditarTarjeta" class="hidden fixed inset-0 z-[99997] flex items-center justify-center p-6" style="background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);">
+        <div class="glass rounded-[2rem] p-8 w-full max-w-md space-y-6 border border-white/10" style="background:rgba(5,5,8,0.97);">
+
+            <div class="flex items-start justify-between">
+                <div>
+                    <h2 class="text-lg font-black uppercase italic tracking-tighter">Editar Tarjeta</h2>
+                    <p id="modalEditarNumero" class="text-xs text-blue-400 font-mono mt-1 tracking-widest"></p>
+                </div>
+                <button onclick="cerrarModalEditar()" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-400 hover:text-white transition-all text-sm"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18 6L6 18M6 6l12 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+            </div>
+
+            <div class="space-y-4">
+                <p class="text-[10px] uppercase font-black text-slate-500 tracking-widest">Datos del cliente</p>
+                <div class="space-y-3">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-slate-500 ml-1 block mb-1.5">Nombre</label>
+                            <input id="editNombre" type="text" placeholder="Ej: Lionel" autocomplete="off"
+                                class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 text-sm font-bold outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-white placeholder:text-slate-700">
+                        </div>
+                        <div>
+                            <label class="text-[10px] uppercase font-bold text-slate-500 ml-1 block mb-1.5">Apellido</label>
+                            <input id="editApellido" type="text" placeholder="Ej: Messi" autocomplete="off"
+                                class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 text-sm font-bold outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-white placeholder:text-slate-700">
+                        </div>
+                    </div>
+                    <button type="button" onclick="invertirNombreApellido()" class="text-[10px] font-bold uppercase tracking-widest text-blue-400 hover:text-blue-300 ml-1">⇄ Invertir nombre y apellido</button>
+                    <div>
+                        <label class="text-[10px] uppercase font-bold text-slate-500 ml-1 block mb-1.5">Teléfono</label>
+                        <input id="editTelefono" type="tel" inputmode="numeric" pattern="[0-9]*" placeholder="Número de teléfono" oninput="this.value=this.value.replace(/[^0-9]/g,'')"
+                            class="w-full p-3.5 rounded-xl bg-slate-900 border border-slate-800 text-sm font-bold outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-white placeholder:text-slate-700">
+                    </div>
+                </div>
+            </div>
+
+            <div id="editUltimoMov" class="hidden space-y-3">
+                <div class="border-t border-white/5 pt-5">
+                    <p class="text-[10px] uppercase font-black text-slate-500 tracking-widest mb-3">Último movimiento</p>
+                    <div class="flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/5">
+                        <div class="flex items-center gap-3">
+                            <div id="editMovIcono" class="w-9 h-9 rounded-full flex items-center justify-center text-sm"></div>
+                            <div>
+                                <p id="editMovDescripcion" class="text-sm font-bold text-slate-200"></p>
+                                <p id="editMovFecha" class="text-[10px] text-slate-500 uppercase font-black mt-0.5"></p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <span id="editMovPuntos" class="font-black text-lg"></span>
+                            <button onclick="anularUltimoMovimiento()" id="btnAnular"
+                                class="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-400 text-[10px] font-bold hover:bg-rose-500/20 transition-all border border-rose-500/10 flex items-center gap-1.5">
+                                <span id="btnAnularText">Anular</span>
+                                <div id="btnAnularSpinner" class="btn-spinner hidden"></div>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-slate-600 mt-2 ml-1">Solo se puede anular el último movimiento.</p>
+                </div>
+            </div>
+
+            <div id="editSinMov" class="hidden border-t border-white/5 pt-5">
+                <p class="text-[10px] uppercase font-black text-slate-500 tracking-widest mb-2">Último movimiento</p>
+                <p class="text-xs text-slate-600 italic">Esta tarjeta no tiene movimientos registrados.</p>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+                <button onclick="cerrarModalEditar()" class="flex-1 bg-white/5 hover:bg-white/10 p-3 rounded-xl font-bold text-[10px] uppercase tracking-widest text-slate-400 transition-all border border-white/5">
+                    Cancelar
+                </button>
+                <button id="btnGuardarEdit" onclick="guardarEdicionTarjeta()" class="flex-1 bg-blue-600 hover:bg-blue-500 p-3 rounded-xl font-bold text-[10px] uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2">
+                    <span id="btnGuardarEditText">Guardar</span>
+                    <div id="btnGuardarEditSpinner" class="btn-spinner hidden"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalPin" class="hidden fixed inset-0 z-[99998] flex items-center justify-center p-6" style="background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);">
+        <div class="glass rounded-[2rem] p-10 w-full max-w-sm space-y-6 border border-blue-500/20 animate-in zoom-in duration-300" style="background:rgba(5,5,8,0.95);">
+            <div class="text-center space-y-2">
+                <div class="w-14 h-14 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center mx-auto"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="11" width="14" height="10" rx="2" stroke="#60a5fa" stroke-width="1.5" fill="none"/><path d="M8 11V7a4 4 0 018 0v4" stroke="#60a5fa" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="16" r="1.5" fill="#60a5fa"/></svg></div>
+                <h2 class="text-lg font-black uppercase italic tracking-tighter">Acceso Restringido</h2>
+                <p class="text-xs text-slate-500 font-medium">Esta sección es solo para el administrador.</p>
+            </div>
+
+            <div class="space-y-3">
+                <label class="text-[10px] uppercase font-bold text-slate-500 ml-1">PIN de acceso</label>
+                <input id="pinInput" type="text" maxlength="8" placeholder="••••••••" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-bwignore style="-webkit-text-security:disc;text-security:disc"
+                    oninput="limpiarErrorPin()"
+                    onkeydown="if(event.key==='Enter') verificarPin()"
+                    class="w-full p-4 rounded-xl bg-slate-900 border border-slate-800 text-center text-2xl font-bold tracking-[0.4em] outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10 transition-all text-white placeholder:text-slate-800">
+                <p id="pinError" class="hidden text-[11px] text-rose-400 font-bold text-center">PIN incorrecto. Intentá de nuevo.</p>
+            </div>
+
+            <div class="flex gap-3">
+                <button onclick="cerrarModalPin()" class="flex-1 bg-white/5 hover:bg-white/10 p-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-400 transition-all border border-white/5">
+                    Cancelar
+                </button>
+                <button onclick="verificarPin()" class="flex-1 bg-blue-600 hover:bg-blue-500 p-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg shadow-blue-900/20 flex items-center justify-center gap-2">
+                    <span id="pinBtnText">Ingresar</span>
+                    <div id="pinBtnSpinner" class="btn-spinner hidden"></div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalPinActivacion" class="hidden fixed inset-0 z-[99999] flex items-center justify-center p-4" style="background:rgba(5,5,8,0.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);">
+        <div class="mqb-modal" role="dialog" aria-modal="true" aria-labelledby="modalPinTitulo">
+            <span class="mqb-status"><span class="mqb-dot"></span>Cuenta activada</span>
+            <h2 id="modalPinTitulo" class="mqb-modal-title">¡Tarjeta activada!</h2>
+            <p class="mqb-modal-sub">Pedile a <b id="modalPinNombre"></b> que escanee el QR con la cámara del celular. Lo lleva directo a su PIN.</p>
+
+            <div class="mqb-qr">
+                <div id="qrActivacionContainer"><!-- QRCode.js renderiza acá --></div>
+            </div>
+
+            <p class="mqb-modal-label">Si el QR no funciona, el PIN es</p>
+            <div id="pinActivacionTexto" class="mqb-pin-digits" aria-live="polite"></div>
+
+            <button type="button" onclick="cerrarModalPinActivacion()" class="mqb-cta">Listo</button>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación Custom (reemplaza a confirm()) -->
+    <div id="modalConfirm" class="hidden fixed inset-0 z-[99999] flex items-center justify-center p-6" style="background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);">
+        <div class="glass rounded-[2rem] p-8 w-full max-w-sm space-y-6 border border-white/10 animate-in zoom-in duration-300" style="background:rgba(5,5,8,0.97);">
+            <div class="flex flex-col items-center text-center gap-3">
+                <div id="modalConfirmIcono" class="w-14 h-14 rounded-2xl flex items-center justify-center">
+                    <!-- ícono dinámico -->
+                </div>
+                <h2 id="modalConfirmTitulo" class="text-base font-black uppercase italic tracking-tighter text-white"></h2>
+                <p id="modalConfirmMensaje" class="text-xs text-slate-400 font-medium leading-relaxed"></p>
+            </div>
+            <div class="flex gap-3 pt-1">
+                <button id="modalConfirmCancelar" class="flex-1 bg-white/5 hover:bg-white/10 p-3 rounded-xl font-bold text-xs uppercase tracking-widest text-slate-400 transition-all border border-white/5">
+                    Cancelar
+                </button>
+                <button id="modalConfirmAceptar" class="flex-1 p-3 rounded-xl font-bold text-xs uppercase tracking-widest transition-all shadow-lg flex items-center justify-center">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ══════════════════════════════════════════════════════ -->
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+    <script src="db.js"></script>
+    <script src="admin.js"></script>
+    <script src="avisos.js"></script>
+    <div id="toast-container" style="position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);z-index:100100;display:flex;flex-direction:column;gap:0.75rem;align-items:center;pointer-events:none;"></div>
+
+    <style>
+        .toast {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 1rem 1.5rem; border-radius: 1.5rem;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.875rem; font-weight: 600;
+            backdrop-filter: blur(20px);
+            pointer-events: all;
+            min-width: 260px; max-width: 400px;
+            box-shadow: 0 25px 50px -10px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.06);
+            animation: toastIn 0.4s cubic-bezier(0.34,1.56,0.64,1) forwards;
+        }
+        .toast.removing { animation: toastOut 0.3s ease-in forwards; }
+        .toast-error   { background: rgba(220,38,38,0.15);  border: 1px solid rgba(239,68,68,0.3);  color: #fca5a5; }
+        .toast-success { background: rgba(5,150,105,0.15);  border: 1px solid rgba(16,185,129,0.3); color: #6ee7b7; }
+        .toast-info    { background: rgba(37,99,235,0.15);  border: 1px solid rgba(59,130,246,0.3); color: #93c5fd; }
+        .toast-warn    { background: rgba(180,83,9,0.15);   border: 1px solid rgba(245,158,11,0.3); color: #fcd34d; }
+        .toast-icon { width:2rem;height:2rem;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:1rem; }
+        .toast-error .toast-icon   { background: rgba(239,68,68,0.2); }
+        .toast-success .toast-icon { background: rgba(16,185,129,0.2); }
+        .toast-info .toast-icon    { background: rgba(59,130,246,0.2); }
+        .toast-warn .toast-icon    { background: rgba(245,158,11,0.2); }
+        @keyframes toastIn  { from { opacity:0;transform:translateY(20px) scale(0.95); } to { opacity:1;transform:translateY(0) scale(1); } }
+        @keyframes toastOut { from { opacity:1;transform:translateY(0) scale(1); } to { opacity:0;transform:translateY(10px) scale(0.95); } }
+    </style>
+
+    <script>
+        function showToast(message, type = 'info', duration = 4000) {
+            const icons = {
+                error:   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 9v4M12 17h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+                info:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M12 16v-4M12 8h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+                warn:    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><path d="M12 8v4M12 16h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+            };
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast toast-${type}`;
+            toast.innerHTML = `<div class="toast-icon">${icons[type] || icons.info}</div><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('removing');
+                toast.addEventListener('animationend', () => toast.remove());
+            }, duration);
+        }
+    </script>
+    <script>
+        // Cerrar modal con Escape o click en el fondo
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') cerrarModalProductos?.();
+        });
+        document.getElementById('modalProductos')?.addEventListener('click', e => {
+            if (e.target === document.getElementById('modalProductos')) cerrarModalProductos();
+        });
+        document.getElementById('modalConfirmOp')?.addEventListener('click', e => {
+            if (e.target === document.getElementById('modalConfirmOp')) cerrarModalProductos();
+        });
+    </script>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker registrado con éxito.', reg))
+                    .catch(err => console.error('Error al registrar el Service Worker:', err));
+            });
+        }
+    </script>
+</body>
+</html>
+</body>
+</html>
