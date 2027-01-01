@@ -877,16 +877,29 @@ function renderHistorial() {
         const txIdText = h.idTx ? `<span class="mqb-mov-id">${h.idTx}</span>` : '';
 
         htmlHist.push(`
-            <div class="mqb-mov ${esUltimo ? 'is-last' : ''}">
+            <div class="mqb-mov ${esUltimo ? 'is-last' : ''}" data-i="${clienteActual.historial.length - 1 - index}" role="button" tabindex="0" title="Imprimir ticket" style="cursor:pointer">
                 <span class="mqb-mov-ico ${dir}">${esSuma ? ICO_UP : ICO_DOWN}</span>
                 <div class="mqb-mov-main">
                     <p class="mqb-mov-title"><span>${h.descripcion}</span>${esUltimo ? '<span class="mqb-badge-last">Último</span>' : ''}</p>
-                    <p class="mqb-mov-meta"><span>${fechaCorta(h.fecha)}</span>${txIdText}</p>
+                    <p class="mqb-mov-meta"><span>${fechaCorta(h.fecha)}</span>${txIdText}<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;display:inline-block"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg></p>
                 </div>
                 <span class="mqb-mov-pts ${dir}">${esSuma ? '+' : ''}${h.puntos}</span>
             </div>`);
     });
     cont.innerHTML = htmlHist.join('');
+
+    // Tocar un movimiento anterior ofrece reimprimir su ticket
+    cont.onclick = e => {
+        const fila = e.target.closest('.mqb-mov');
+        if (!fila) return;
+        const i = Number(fila.dataset.i);
+        // Saldo que quedó en ese momento: el actual menos todo lo posterior
+        const saldo = clienteActual.historial.slice(i + 1).reduce((s, m) => s - m.puntos, clienteActual.puntos);
+        verTicket({ nombre: clienteActual.nombre, saldo, mov: { ...clienteActual.historial[i] }, hora: new Date(), reimpresion: true });
+    };
+    cont.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); }
+    };
 }
 // Anular directamente desde la pantalla de gestión sin abrir modales intermedios
 function anularDesdeGestion() {
@@ -929,6 +942,7 @@ function anularDesdeGestion() {
             renderCliente();
             verificarLimiteCanje();
             showToast(`Anulado. Puntos ajustados a ${clienteActual.puntos}.`, 'success');
+            ofrecerTicket(clienteActual, clienteActual.historial[clienteActual.historial.length - 1]);
         }
     });
 }
@@ -1109,6 +1123,7 @@ async function confirmarOperacion() {
             : `✓ Canje registrado — ${producto.nombre}`,
         'success'
     );
+    ofrecerTicket(actualizado, actualizado.historial[actualizado.historial.length - 1]);
 }
 
 // Mantener funciones legacy para compatibilidad interna (populateSelects las usa internamente)
@@ -1641,6 +1656,7 @@ async function anularUltimoMovimiento() {
                 setBtnLoading('btnAnular', 'btnAnularText', 'btnAnularSpinner', false, 'Anular');
             }
             showToast(`Movimiento anulado. Puntos ajustados a ${u.puntos}.`, 'success');
+            ofrecerTicket(u, u.historial[u.historial.length - 1]);
             cerrarModalEditar();
             renderStock();
             if (clienteActual && clienteActual.tarjeta === tarjetaEditandoActual) buscarCliente();
@@ -2817,4 +2833,145 @@ function adPrevVista(v) {
 function adVistaInicial() {
     const a = adsLista[adSelIdx];
     adPrevVista(a && a.enNovedades === false ? (a.enSugerencias ? 'feed' : (a.modalActivo ? 'modal' : 'nov')) : 'nov');
+}
+// ══════════ TICKET TÉRMICO (opcional) ══════════
+function ofrecerTicket(cliente, mov, reimpresion = false) {
+    document.getElementById('ticketAviso')?.remove();
+    // Se copian los datos ahora: la pantalla puede cambiar de cliente después
+    const datos = { nombre: cliente.nombre, saldo: cliente.puntos, mov: { ...mov }, hora: new Date(), reimpresion };
+
+    const caja = document.createElement('div');
+    caja.id = 'ticketAviso';
+    caja.style.cssText = 'order:1;pointer-events:auto;width:min(360px,100%);padding:14px;border-radius:18px;background:#0f172a;color:#fff;border:1px solid #334155;box-shadow:0 16px 40px rgba(0,0,0,.5)';
+    caja.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:700">
+            ${reimpresion ? '¿Reimprimir ticket?' : '¿Imprimir ticket?'}
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+            <button type="button" data-no style="flex:1;padding:11px;border-radius:12px;background:#1e293b;font-weight:700">No</button>
+            <button type="button" data-si style="flex:2;padding:11px;border-radius:12px;background:#2563eb;font-weight:700">Imprimir</button>
+        </div>`;
+    caja.querySelector('[data-no]').onclick = () => caja.remove();
+    caja.querySelector('[data-si]').onclick = () => { imprimirTicket(datos); caja.remove(); };
+    // Va en la misma columna que los avisos: se apilan en vez de taparse
+    (document.getElementById('toast-container') || document.body).appendChild(caja);
+}
+
+function htmlTicket({ nombre, saldo, mov, hora, reimpresion }) {
+    const anulacion = mov.descripcion.startsWith('Anulación:');
+    const titulo = anulacion ? 'ANULACIÓN' : mov.puntos < 0 ? 'CANJE' : 'CARGA DE PUNTOS';
+    const detalle = mov.descripcion.replace(/^((Anulación|Canje): )+/, '');
+    const pts = n => Number(n).toLocaleString('es-AR') + ' pts';
+    const fecha = reimpresion
+        ? String(mov.fecha).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')
+        : hora.toLocaleDateString('es-AR') + ' ' + hora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    const fila = (a, b, bBold = false) => `<div class="f"><span>${a}</span><span style="${bBold ? 'font-weight:700' : ''}">${escPos(b)}</span></div>`;
+
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+        @page { margin: 0; }
+        body { width: 72mm; margin: 0 auto; padding: 3mm 0 8mm; color: #000; font: 12px/1.45 monospace; }
+        .c { text-align: center; }
+        .brand { font-family: Arial, sans-serif; font-size: 16px; font-weight: 800; letter-spacing: .03em; margin-top: 6px; }
+        .badge { display: inline-block; background: #000; color: #fff; font-family: Arial, sans-serif; font-size: 10px; font-weight: 800; letter-spacing: .12em; padding: 3px 10px; margin-top: 6px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        hr { border: 0; border-top: 1px dashed #000; margin: 8px 0; }
+        .f { display: flex; justify-content: space-between; gap: 6px; }
+        .f span:last-child { text-align: right; }
+        .box { border: 1px solid #000; padding: 7px 9px; margin-top: 6px; }
+        .pts { font-family: Arial, sans-serif; font-size: 19px; font-weight: 800; }
+        .foot { font-family: Arial, sans-serif; font-size: 10px; font-weight: 700; margin-top: 6px; }
+    </style></head><body>
+        <div class="c">
+            <img src="https://imagedelivery.net/ut8GNCA1obOu4JnXrJ_J9Q/e7b59903-06e0-48f8-1bb1-71bd6da8a800/public" alt="Logo" style="width:56px;height:56px;object-fit:contain;display:block;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact;">
+            <div class="brand">MÁS QUE BURGERS</div>
+            <div class="badge">${titulo}</div>
+            ${reimpresion ? '<div style="font-size:10px;font-weight:700;margin-top:3px;">(REIMPRESIÓN)</div>' : ''}
+        </div>
+        <hr>
+        ${fila('Fecha', fecha)}
+        ${fila('Cliente', nombre)}
+        ${fila('Operación', mov.idTx || '-', true)}
+        <hr>
+        <div style="font-family:Arial,sans-serif;font-size:13px;font-weight:700;">${escPos(detalle)}</div>
+        <div class="box">
+            <div class="f" style="align-items:baseline;"><span>PUNTOS</span><span class="pts">${mov.puntos > 0 ? '+' : ''}${pts(mov.puntos)}</span></div>
+            <hr style="border-top-style:dotted;margin:5px 0;">
+            ${fila(reimpresion ? 'Saldo en ese momento' : 'Saldo actual', pts(saldo), true)}
+        </div>
+        <div class="c" style="margin-top:12px;">
+            <div style="font-family:Arial,sans-serif;font-size:12px;font-weight:700;">¡Gracias por tu visita!</div>
+            <hr>
+            <div style="font-size:9px;">Desarrollado por Hostara</div>
+        </div>
+    </body></html>`;
+}
+
+function imprimirTicket(datos) {
+    const marco = document.createElement('iframe');
+    marco.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+    document.body.appendChild(marco);
+    const doc = marco.contentDocument;
+    doc.open();
+    doc.write(htmlTicket(datos));
+    doc.close();
+    // Se espera el logo (máx. 3 s) para que no salga el ticket sin él
+    const logo = [...doc.images].map(img => img.complete ? null : new Promise(r => { img.onload = img.onerror = r; }));
+    Promise.race([Promise.all(logo), new Promise(r => setTimeout(r, 3000))]).then(() => setTimeout(() => {
+        marco.contentWindow.focus();
+        marco.contentWindow.print();
+        setTimeout(() => marco.remove(), 60000);
+    }, 250));
+}
+
+// Vista previa de un movimiento anterior, con botón de imprimir
+function verTicket(datos) {
+    document.getElementById('ticketAviso')?.remove();
+
+    const fondo = document.createElement('div');
+    fondo.setAttribute('role', 'dialog');
+    fondo.setAttribute('aria-modal', 'true');
+    fondo.setAttribute('aria-label', 'Vista previa del ticket');
+    fondo.style.cssText = 'position:fixed;inset:0;z-index:100050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(2,6,23,.75)';
+    fondo.innerHTML = `
+        <div style="width:min(360px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:20px;background:#0f172a;color:#fff;border:1px solid #334155">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+                <b style="font-size:14px">Vista previa</b>
+                <button type="button" data-x aria-label="Cerrar" style="width:36px;height:36px;flex-shrink:0;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1e293b"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" style="display:block"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
+            <div style="overflow:auto;min-height:0;text-align:center">
+                <div data-cargando role="status" style="height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:12px;color:#94a3b8">
+                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+                        <path d="M12 3a9 9 0 1 1-9 9"><animateTransform attributeName="transform" type="rotate" from="0 12 12" to="360 12 12" dur="0.8s" repeatCount="indefinite"/></path>
+                    </svg>
+                    Preparando ticket…
+                </div>
+                <iframe title="Ticket" style="display:block;margin:0 auto;width:80mm;max-width:100%;border:0;border-radius:6px;background:#fff;color-scheme:light;height:0;opacity:0;transition:opacity .25s ease"></iframe>
+            </div>
+            <div style="display:flex;gap:8px">
+                <button type="button" data-si style="flex:1;padding:12px;border-radius:12px;background:#2563eb;font-weight:700">Imprimir</button>
+            </div>
+        </div>`;
+
+    const marco = fondo.querySelector('iframe');
+    // El alto se ajusta al contenido del ticket
+    // El loader se ve al menos 400 ms para que no parpadee
+    const abierto = Date.now();
+    marco.onload = () => {
+        if (!marco.srcdoc) return;      // carga vacía inicial del iframe
+        setTimeout(() => {
+            fondo.querySelector('[data-cargando]').remove();
+            marco.style.height = marco.contentDocument.body.offsetHeight + 'px';
+            marco.style.opacity = '1';
+        }, Math.max(0, 400 - (Date.now() - abierto)));
+    };
+
+    const cerrar = () => { fondo.remove(); document.removeEventListener('keydown', tecla); };
+    const tecla = e => { if (e.key === 'Escape') cerrar(); };
+    document.addEventListener('keydown', tecla);
+    fondo.onclick = e => { if (e.target === fondo) cerrar(); };
+    fondo.querySelector('[data-x]').onclick = cerrar;
+    fondo.querySelector('[data-si]').onclick = () => imprimirTicket(datos);
+
+    document.body.appendChild(fondo);
+    marco.srcdoc = htmlTicket(datos);
+    fondo.querySelector('[data-x]').focus();
 }
